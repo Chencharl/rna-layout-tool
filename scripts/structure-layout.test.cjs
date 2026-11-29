@@ -1212,9 +1212,54 @@ assert.ok(window58.recommendedCanvasWidth <= mature58.recommendedCanvasWidth, "c
 // The 5 prime end starts left of the opening and the chain first moves down the left side.
 assert.ok(mature58.nucleotides[0].x < mature58.nucleotides[156].x, "5.8S 5 prime end sits left of the 3 prime end");
 assert.ok(mature58.nucleotides[20].y > mature58.nucleotides[0].y, "5.8S leader descends from the 5 prime end");
-assert.ok(mature58.nucleotides[20].x < mature58.nucleotides[0].x, "5.8S leader runs down the left side");
+assert.ok(Math.abs(mature58.nucleotides[20].x - mature58.nucleotides[0].x) <= 1, "5.8S 5 prime strand runs straight down");
+assert.equal(
+  Math.min(...mature58.nucleotides.map((node) => node.x)),
+  mature58.nucleotides[0].x,
+  "5.8S 5 prime strand is the left edge of the figure",
+);
 const short58 = buildRrna5_8sLayout(RRNA_5_8S_REFERENCE_SEQUENCE.slice(0, 40).split(""));
 assert.equal(short58.stems.length, 0, "a fragment without any template pair has no stems");
 assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.isFinite(node.y)), "an unpaired fragment still gets coordinates");
+
+
+// --- Regional relationships follow the lab's reference drawing ---------------
+// 5S: helix I upright at the top with both ends up, helix II/III arm to the right,
+// helix IV/V arm straight down and coaxial with helix I.
+{
+  const row = (position) => RRNA_5S_TEMPLATE_ROWS[position - 1];
+  assert.ok(row(1).y < row(9).y, "5S helix I runs downward from the 5 prime end");
+  assert.ok(row(118).y < row(110).y, "5S 3 prime strand of helix I ends at the top");
+  assert.ok(row(1).x > row(118).x, "5S 5 prime strand is the right strand of helix I");
+  assert.ok(Math.abs(row(1).x - row(9).x) <= 1, "5S helix I is upright");
+  assert.ok(row(21).x > row(14).x + 100, "5S helix II/III arm extends to the right");
+  assert.ok(Math.abs(row(21).y - row(14).y) <= 1, "5S helix II/III arm is horizontal");
+  assert.ok(row(38).x > row(21).x, "5S hairpin loop C is at the right end of that arm");
+  assert.ok(row(80).y > row(66).y + 100, "5S helix IV/V arm extends downward");
+  assert.ok(Math.abs(row(109).x - row(110).x) <= 1, "5S helix IV/V arm is coaxial with helix I");
+  assert.ok(row(88).y > row(80).y, "5S hairpin loop D is at the bottom");
+  assert.ok(row(14).y > row(9).y && row(66).y > row(14).y, "5S arms leave the junction below helix I, the right arm above the lower arm");
+}
+// 5.8S: 5 prime strand down the left, bend, helix B upright, small hairpin on its left,
+// long-loop hairpin on the upper right, GC-rich hairpin further right, 3 prime strand to the right.
+{
+  const node = (canonical) => window58.nucleotides[canonical - 1];
+  assert.ok(node(20).y > node(1).y && Math.abs(node(20).x - node(1).x) <= 1, "5.8S 5 prime strand runs straight down");
+  assert.ok(node(32).x > node(21).x && node(32).y > node(21).y, "5.8S strand then turns down and to the right");
+  assert.ok(node(40).x > node(33).x && node(40).y < node(33).y, "5.8S strand rises to the right into helix B");
+  assert.ok(Math.abs(node(41).x - node(43).x) <= 1 && node(43).y < node(41).y, "5.8S helix B stands upright");
+  assert.ok(node(41).x < node(100).x && Math.abs(node(41).y - node(100).y) <= 1, "5.8S helix B base pair is horizontal, 5 prime strand on the left");
+  assert.ok(node(50).x < node(41).x, "5.8S small hairpin sits to the left of helix B");
+  assert.ok(node(78).x > node(100).x && node(78).y < node(43).y, "5.8S long-loop hairpin sits on the upper right");
+  assert.ok(node(104).x > node(101).x && node(104).y > node(101).y, "5.8S strand continues down and to the right after helix B");
+  assert.ok(node(124).x > node(113).x && node(124).y < node(113).y, "5.8S GC-rich hairpin leans up and to the right");
+  assert.ok(node(113).x > node(108).x, "5.8S GC-rich hairpin is to the right of the small hairpin");
+  assert.ok(node(153).x > node(138).x && node(153).y < node(138).y, "5.8S 3 prime strand runs to the right, rising slightly");
+  assert.equal(
+    Math.max(...window58.nucleotides.map((entry) => entry.x)),
+    node(153).x,
+    "5.8S 3 prime end is the right edge of the figure",
+  );
+}
 
 console.log("structure layout tests passed");

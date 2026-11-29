@@ -24,7 +24,7 @@
  */
 
 import { getRenderableBase } from "./annotations";
-import { buildRadialLayout } from "./radialLayout";
+import { buildRadialLayout, type RadialGuide } from "./radialLayout";
 import type { RnaNucleotide, RnaPairStatus, RnaStem } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -176,6 +176,48 @@ function findCanonicalStart(sequence: string[]): number {
 }
 
 /**
+ * Arrangement of the 5.8S figure, following the lab's reference drawing.
+ * Canonical positions, headings in degrees clockwise from "right" on screen:
+ *
+ *   1-20     5′ strand runs straight down from the top left
+ *   21-32    turns down and to the right
+ *   33-40    rises to the right into helix B
+ *   41/100   helix B stands upright; the junction above it carries the small
+ *            hairpin on the left and the long-loop hairpin on the upper right
+ *   101-104  strand continues down and to the right
+ *   105/112  small hairpin, perpendicular to the strand
+ *   113/135  GC-rich hairpin, leaning up and to the right
+ *   136-137  two steps out of the hairpin, along its base pair
+ *   138-153  3′ strand runs to the right, rising slightly
+ *
+ * A 5′ extension continues the vertical strand upward; a 3′ extension
+ * continues the 3′ strand.
+ */
+function buildLayoutGuide(canonicalStart: number): RadialGuide {
+  const canonical = (index: number) => canonicalStart + index;
+
+  return {
+    exteriorHeading: (index) => {
+      const position = canonical(index);
+      if (position <= 20) return 90;
+      if (position <= 32) return 37;
+      if (position <= 100) return -25;
+      if (position <= 135) return 30;
+      // Two steps straight out of the hairpin before the 3′ strand turns, so it clears the helix.
+      if (position <= 137) return 51;
+      return -12;
+    },
+    exteriorStemAxis: (openIndex) => {
+      const position = canonical(openIndex);
+      if (position === 41) return -90;
+      if (position === 105) return -60;
+      if (position === 113) return -39;
+      return undefined;
+    },
+  };
+}
+
+/**
  * Build the nucleotide + stem layout for a 5.8S rRNA sequence.
  *
  * Coordinates come from the pairing map, not from a hand-entered table, so the
@@ -193,6 +235,7 @@ export function buildRrna5_8sLayout(sequence: string[]): {
   warnings: string[];
   recommendedCanvasHeight: number;
   recommendedCanvasWidth: number;
+  guide: RadialGuide;
 } {
   const seqLen = sequence.length;
   const warnings: string[] = [];
@@ -286,7 +329,8 @@ export function buildRrna5_8sLayout(sequence: string[]): {
   }
 
   // ── Coordinates from the pairing ─────────────────────────────────────────
-  const layout = buildRadialLayout(drafts, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH);
+  const guide = buildLayoutGuide(canonicalStart);
+  const layout = buildRadialLayout(drafts, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH, guide);
   const recommendedCanvasWidth = Math.max(TEMPLATE_CANVAS.width, layout?.width ?? 0);
   const recommendedCanvasHeight = Math.max(TEMPLATE_CANVAS.height, layout?.height ?? 0);
   const offsetX = layout ? (recommendedCanvasWidth - layout.width) / 2 : 0;
@@ -305,5 +349,5 @@ export function buildRrna5_8sLayout(sequence: string[]): {
     };
   });
 
-  return { nucleotides, stems, warnings, recommendedCanvasHeight, recommendedCanvasWidth };
+  return { nucleotides, stems, warnings, recommendedCanvasHeight, recommendedCanvasWidth, guide };
 }

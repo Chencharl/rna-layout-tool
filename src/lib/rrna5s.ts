@@ -1,5 +1,5 @@
 import { getRenderableBase } from "./annotations";
-import { buildRadialLayout } from "./radialLayout";
+import { buildRadialLayout, type RadialGuide } from "./radialLayout";
 import type { RnaNucleotide, RnaPairStatus, RnaStem } from "./types";
 
 export type Rrna5STemplateRow = {
@@ -53,8 +53,8 @@ export const RRNA_5S_REFERENCE_STRUCTURE =
   "(((((((((....((.(((((...((..((((((......))..))))..))....)))))..))(((.((....(.((.....((....)).....)).)..)).))))))))))))..";
 
 // Spacing for the text themes; the Bubble theme re-arranges from the same pairs.
-const TEMPLATE_SPACING = 27;
-const TEMPLATE_PAIR_WIDTH = 60;
+const TEMPLATE_SPACING = 24;
+const TEMPLATE_PAIR_WIDTH = 54;
 const TEMPLATE_CANVAS = { width: 1280, height: 980 };
 
 function shouldShowPositionLabel(position: number) {
@@ -164,6 +164,33 @@ function classifyRegions(partner: Array<number | null>): Array<Rrna5STemplateRow
   return regions;
 }
 
+/**
+ * Arrangement of the 5S figure, following the lab's reference drawing:
+ * helix I stands at the top with both ends pointing up (5′ strand on the
+ * right), the helix II/III arm leaves the junction to the right, and the
+ * helix IV/V arm continues straight down, coaxial with helix I.
+ */
+function buildLayoutGuide(partner: Array<number | null>): RadialGuide {
+  // The junction is closed by the innermost pair of the terminal helix.
+  let junctionOpen = 0;
+  while (
+    partner[junctionOpen] !== null &&
+    partner[junctionOpen + 1] === (partner[junctionOpen] as number) - 1 &&
+    junctionOpen + 1 < (partner[junctionOpen] as number) - 1
+  ) {
+    junctionOpen += 1;
+  }
+
+  return {
+    exteriorStemAxis: (openIndex) => (openIndex === 0 ? 90 : undefined),
+    junctionExits: (closingOpenIndex) => (closingOpenIndex === junctionOpen ? [90, 180] : undefined),
+  };
+}
+
+export const RRNA_5S_LAYOUT_GUIDE: RadialGuide = buildLayoutGuide(
+  parseReferencePairs(RRNA_5S_REFERENCE_STRUCTURE),
+);
+
 function buildTemplateRows(): Rrna5STemplateRow[] {
   if (
     RRNA_5S_REFERENCE_SEQUENCE.length !== RRNA_5S_LENGTH ||
@@ -183,7 +210,7 @@ function buildTemplateRows(): Rrna5STemplateRow[] {
   const stems = partner.flatMap((mate, index) =>
     mate !== null && mate > index ? [{ from: index + 1, to: mate + 1 }] : [],
   );
-  const layout = buildRadialLayout(nodes, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH);
+  const layout = buildRadialLayout(nodes, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH, RRNA_5S_LAYOUT_GUIDE);
 
   if (!layout) {
     throw new Error("5S rRNA template could not be laid out from the reference structure.");

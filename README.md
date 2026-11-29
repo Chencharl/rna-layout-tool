@@ -55,7 +55,13 @@ The 5S pairing is taken from a published reference and is not predicted by the t
 - Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1, the human entry in the Rfam RF00001 seed alignment).
 - Structure: the Rfam RF00001 consensus secondary structure (published structure, PMID 11283358) projected onto that sequence. It has 34 base pairs, 30 Watson-Crick and 4 G·U on the human sequence, with helix I pairing 1-9 with 110-118.
 
-Template coordinates for the text themes are generated from that pairing. Sequences from other species are drawn on the same pairing; pairs that are not Watson-Crick or G·U for the pasted sequence are marked.
+The figure follows the lab's reference drawing. Helix I stands upright at the top with both ends pointing up, the 5′ strand on the right. The helix II/III arm leaves the junction to the right and stays horizontal; the helix IV/V arm continues straight down, in line with helix I. Internal loops keep each arm straight, with the longer side bulging.
+
+| Publication | Bubble |
+| --- | --- |
+| ![Human 5S rRNA, Publication theme](docs/rrna-5s-publication.svg) | ![Human 5S rRNA, Bubble theme](docs/rrna-5s-bubble.svg) |
+
+Sequences from other species are drawn on the same pairing; pairs that are not Watson-Crick or G·U for the pasted sequence are marked.
 
 ## 5.8S rRNA Notes
 
@@ -67,7 +73,11 @@ Positions 1-40 and 136-153 are unpaired in a standalone 5.8S figure. In the ribo
 
 Input is aligned to the 153-nt reference by sequence identity, so extra bases at either end do not shift the template. The mature 157-nt human 5.8S maps with one extra 5′ base and three extra 3′ bases (CUU), drawn unpaired. When the input does not resemble the reference, the 3′ ends are aligned instead.
 
-Coordinates are generated from the pairing in every theme: stacked pairs are ladders, loops are circles, and the unpaired ends run around an open ring with the 5′ end descending on the left. The example images under `docs/` for 5.8S predate this pairing and need to be re-exported.
+The figure follows the lab's reference drawing. The 5′ strand runs straight down from the top left, bends down and to the right, then rises into helix B. Helix B stands upright; the junction above it carries the small hairpin on the left and the long-loop hairpin on the upper right. The strand continues down and to the right past a second small hairpin to the GC-rich hairpin, which leans up and to the right, and the 3′ strand runs off to the right. A 5′ extension lengthens the vertical strand upward.
+
+| Publication | Bubble |
+| --- | --- |
+| ![Human 5.8S rRNA, Publication theme](docs/rrna-5_8s-publication.svg) | ![Human 5.8S rRNA, Bubble theme](docs/rrna-5_8s-bubble.svg) |
 
 ## Modification Input
 
@@ -110,15 +120,9 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets generate their coordinates from the template's pairing map: stacked pairs become ladders, each loop becomes a circle, and a long unpaired exterior (the 5.8S leader and tail) runs around an open ring. The text themes use tighter spacing; the Bubble theme uses the same arrangement with room for one circle per base. Switching back to `Publication` or `Light` restores the text spacing. Entering or leaving Bubble on an rRNA preset rebuilds the scaffold, so manual drags made in the other arrangement are not carried across.
+The 5S and 5.8S presets generate their coordinates from the template's pairing and a small set of layout directions taken from the lab's reference drawings (which way each strand and helix runs). Stacked pairs are ladders, hairpin loops are arcs, internal loops keep an arm straight, and the unpaired strands are drawn as lines. The text themes use tighter spacing; the Bubble theme uses the same arrangement with room for one circle per base. Entering or leaving Bubble on an rRNA preset rebuilds the scaffold, so manual drags made in the other arrangement are not carried across.
 
-| 5S rRNA | 5.8S rRNA |
-| --- | --- |
-| ![Human 5S rRNA in the Bubble theme](docs/rrna-5s-bubble.svg) | ![Human 5.8S rRNA in the Bubble theme](docs/rrna-5_8s-bubble.svg) |
-
-Both figures are exports of public human reference sequences. Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for this sequence. The pairing itself comes from the fixed template and is not a structure prediction. The 5S template follows the Rfam RF00001 reference, so the human 5S figure has no open circles. The 5.8S figure is the mature 157-nt human sequence; all 23 template pairs are Watson-Crick or G·U on it.
-
-Older project JSON files using removed themes are normalized to `Publication` on import.
+Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
 ## Run Locally
 
