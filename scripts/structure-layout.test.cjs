@@ -1262,4 +1262,63 @@ assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.
   );
 }
 
+// The short variable loop is one outward arc from the anticodon stem to the T stem:
+// evenly spaced, turning one way only, and clear of the bases around it.
+{
+  const phe = "GCGGAUUUAGCUCAGUUGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCACCA";
+  const cases = [
+    ["4 nt", phe.slice(0, 45) + phe.slice(46)],
+    ["5 nt", phe],
+    ["6 nt", phe.slice(0, 45) + "A" + phe.slice(45)],
+    ["8 nt", phe.slice(0, 45) + "ACU" + phe.slice(45)],
+    ["10 nt", phe.slice(0, 45) + "ACUGA" + phe.slice(45)],
+  ];
+
+  cases.forEach(([name, sequence]) => {
+    const nodes = buildSprinzlTRnaLayout(sequence.split("")).mappedPositions;
+    // Positions 43 and 49 close the anticodon stem and open the T stem; the loop is between them.
+    const from = nodes.findIndex((entry) => entry.pos === 43);
+    const to = nodes.findIndex((entry) => entry.pos === 49);
+    assert.ok(from >= 0 && to > from, `${name} variable loop: anchors 43 and 49 are mapped`);
+    const strand = nodes.slice(from, to + 1);
+    const loop = strand.slice(1, -1);
+    assert.equal(loop.length, Number.parseInt(name, 10), `${name} variable loop: every base is between 43 and 49`);
+
+    const turns = [];
+    for (let index = 1; index < strand.length - 1; index += 1) {
+      const before = strand[index - 1];
+      const here = strand[index];
+      const after = strand[index + 1];
+      turns.push((here.x - before.x) * (after.y - here.y) - (here.y - before.y) * (after.x - here.x));
+    }
+    assert.ok(
+      turns.every((turn) => turn < 0) || turns.every((turn) => turn > 0),
+      `${name} variable loop: the strand bends one way only and never doubles back`,
+    );
+
+    for (let index = 1; index < loop.length; index += 1) {
+      const step = Math.hypot(loop[index].x - loop[index - 1].x, loop[index].y - loop[index - 1].y);
+      assert.ok(Math.abs(step - 40) <= 2, `${name} variable loop: bases are evenly spaced (step ${step.toFixed(1)})`);
+    }
+
+    const centre = { x: 660, y: 450 };
+    const chordMiddle = { x: (strand[0].x + strand[strand.length - 1].x) / 2, y: (strand[0].y + strand[strand.length - 1].y) / 2 };
+    loop.forEach((entry) => {
+      assert.ok(
+        Math.hypot(entry.x - centre.x, entry.y - centre.y) > Math.hypot(chordMiddle.x - centre.x, chordMiddle.y - centre.y),
+        `${name} variable loop: the arc bulges away from the cloverleaf centre`,
+      );
+      nodes.forEach((other) => {
+        if (other === entry) {
+          return;
+        }
+        assert.ok(
+          Math.hypot(entry.x - other.x, entry.y - other.y) >= 36,
+          `${name} variable loop: base ${entry.pos} keeps clear of base ${other.pos}`,
+        );
+      });
+    });
+  });
+}
+
 console.log("structure layout tests passed");

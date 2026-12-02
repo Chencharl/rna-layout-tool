@@ -193,15 +193,116 @@ function setSlotPoint(slots: Map<string, Slot>, slotId: string, point: { x: numb
   slot.y = Math.round(point.y);
 }
 
-function placeClassIVariableLoop(slots: Map<string, Slot>) {
-  placeArc(
-    slots,
-    VARIABLE_CLASS_I_LOOP,
-    { x: 800, y: 536 },
-    { x: 48, y: 42 },
-    170,
-    -10,
+const VARIABLE_LOOP_SPACING = 40;
+const VARIABLE_LOOP_CLEARANCE = 36;
+const VARIABLE_LOOP_MAX_SHIFT = 80;
+const VARIABLE_LOOP_SLOTS = [...VARIABLE_BRIDGE_5, ...VARIABLE_CLASS_I_LOOP, ...VARIABLE_BRIDGE_3];
+const JUNCTION_SLOTS = ["7", "66", "10", "25", "27", "43", "49", "65"];
+
+/**
+ * Short (class I) variable loop: every occupied position between the anticodon stem
+ * (43) and the T stem (49) sits on one arc, evenly spaced, bulging away from the
+ * centre of the cloverleaf. Fixed per-slot coordinates made the strand double back.
+ */
+function placeVariableLoopArc(slots: Map<string, Slot>) {
+  const start = slots.get("43");
+  const end = slots.get("49");
+  const loop = occupiedSlotIds(slots, VARIABLE_LOOP_SLOTS);
+
+  if (!start || !end || loop.length === 0) {
+    return;
+  }
+
+  const chord = Math.hypot(end.x - start.x, end.y - start.y);
+  const segments = loop.length + 1;
+
+  if (chord === 0) {
+    return;
+  }
+
+  if (segments * VARIABLE_LOOP_SPACING <= chord) {
+    loop.forEach((slotId, index) => {
+      const fraction = (index + 1) / segments;
+      setSlotPoint(slots, slotId, {
+        x: start.x + (end.x - start.x) * fraction,
+        y: start.y + (end.y - start.y) * fraction,
+      });
+    });
+    return;
+  }
+
+  // Half the angle one step subtends: sin(segments * a) / sin(a) = chord / spacing.
+  // The left side falls from `segments` to 0 on (0, pi / segments), so bisect.
+  const target = chord / VARIABLE_LOOP_SPACING;
+  let low = 0;
+  let high = Math.PI / segments;
+  for (let iteration = 0; iteration < 60; iteration += 1) {
+    const middle = (low + high) / 2;
+    if (Math.sin(segments * middle) / Math.sin(middle) > target) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  const halfStep = (low + high) / 2;
+  const radius = VARIABLE_LOOP_SPACING / (2 * Math.sin(halfStep));
+  const halfSweep = segments * halfStep;
+
+  const junction = JUNCTION_SLOTS.map((slotId) => slots.get(slotId)).filter(
+    (slot): slot is Slot => Boolean(slot),
   );
+  const junctionCentre = {
+    x: junction.reduce((sum, slot) => sum + slot.x, 0) / junction.length,
+    y: junction.reduce((sum, slot) => sum + slot.y, 0) / junction.length,
+  };
+  const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  let outward = { x: -(end.y - start.y) / chord, y: (end.x - start.x) / chord };
+  if (outward.x * (middle.x - junctionCentre.x) + outward.y * (middle.y - junctionCentre.y) < 0) {
+    outward = { x: -outward.x, y: -outward.y };
+  }
+
+  // The centre lies behind the chord for arcs under a half circle, beyond it otherwise.
+  const centreOffset = radius * Math.cos(halfSweep);
+  const centre = { x: middle.x - outward.x * centreOffset, y: middle.y - outward.y * centreOffset };
+  const outwardAngle = Math.atan2(outward.y, outward.x);
+  const pointAt = (angle: number) => ({
+    x: centre.x + Math.cos(angle) * radius,
+    y: centre.y + Math.sin(angle) * radius,
+  });
+  const forward = pointAt(outwardAngle - halfSweep);
+  const direction =
+    Math.hypot(forward.x - start.x, forward.y - start.y) <= Math.hypot(forward.x - end.x, forward.y - end.y)
+      ? 1
+      : -1;
+
+  const arc = loop.map((_, index) =>
+    pointAt(outwardAngle + direction * (2 * halfStep * (index + 1) - halfSweep)),
+  );
+
+  // A long loop sweeps past a half circle and curls back onto the two stems. Slide the
+  // whole arc outward until every loop base clears its neighbours.
+  const loopIds = new Set(loop);
+  const others = [...slots.values()].filter((slot) => slot.enabled && slot.occupied && !loopIds.has(slot.id));
+  let shift = 0;
+  while (
+    shift < VARIABLE_LOOP_MAX_SHIFT &&
+    arc.some((point) =>
+      others.some(
+        (slot) =>
+          Math.hypot(point.x + outward.x * shift - slot.x, point.y + outward.y * shift - slot.y) <
+          VARIABLE_LOOP_CLEARANCE,
+      ),
+    )
+  ) {
+    shift += 4;
+  }
+
+  loop.forEach((slotId, index) => {
+    setSlotPoint(slots, slotId, {
+      x: arc[index].x + outward.x * shift,
+      y: arc[index].y + outward.y * shift,
+    });
+  });
 }
 
 function placeClassIIVariableArm(slots: Map<string, Slot>) {
@@ -266,10 +367,10 @@ function placeClassIIVariableArm(slots: Map<string, Slot>) {
 function compactOccupiedLoops(slots: Map<string, Slot>, variableMode: "none" | "classI" | "classII") {
   placeDynamicDLoop(slots);
 
-  if (variableMode === "classI") {
-    placeClassIVariableLoop(slots);
-  } else if (variableMode === "classII") {
+  if (variableMode === "classII") {
     placeClassIIVariableArm(slots);
+  } else {
+    placeVariableLoopArc(slots);
   }
 }
 
