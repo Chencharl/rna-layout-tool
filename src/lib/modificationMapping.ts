@@ -101,6 +101,8 @@ const SPECIAL_BASE_BY_SYMBOL = new Map<string, "A" | "C" | "G" | "U">([
   ["OHyW", "G"],
   ["I", "A"],
   ["m1I", "A"],
+  // The dye name ends in a letter that would otherwise be read as the base.
+  ["acp3U+Cy3B", "U"],
 ]);
 
 const ENTRY_BY_CODE = new Map(MODIFICATION_MAPPING_ENTRIES.map((entry) => [entry.code, entry]));

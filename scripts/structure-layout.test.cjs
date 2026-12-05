@@ -26,6 +26,8 @@ execFileSync(
     "src/lib/bubbleStyle.ts",
     "src/lib/radialLayout.ts",
     "src/lib/rrna5_8s.ts",
+    "src/lib/projectTitle.ts",
+    "src/lib/modificationDictionary.ts",
     "--outDir",
     outDir,
     "--module",
@@ -1319,6 +1321,79 @@ assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.
       });
     });
   });
+}
+
+// --- Figure title follows the structure on the canvas -----------------------
+{
+  const { getAutoTitle } = require(path.join(outDir, "projectTitle.js"));
+  const { BUILTIN_TEMPLATES: templates } = require(path.join(outDir, "templates.js"));
+  const titles = Object.fromEntries(templates.map((template) => [template.id, getAutoTitle(template)]));
+
+  assert.equal(titles.trna_classic, "tRNA cloverleaf working layout");
+  assert.equal(titles.rrna_5s_secondary_structure, "5S rRNA working layout");
+  assert.equal(titles.rrna_5_8s_secondary_structure, "5.8S rRNA working layout");
+  templates.forEach((template) => {
+    assert.match(titles[template.id], / working layout$/, `${template.id}: title ends in "working layout"`);
+  });
+  assert.equal(
+    getAutoTitle({ id: "imported_template", name: "My hairpin" }),
+    "My hairpin working layout",
+    "imported templates use their own name in the title",
+  );
+  assert.equal(
+    createDefaultProject().title,
+    titles.trna_classic,
+    "the default project is titled after its layout, not after a specific tRNA",
+  );
+}
+
+// --- Modification dictionary: the table the sequence codes come from --------
+{
+  const {
+    MODIFICATION_DICTIONARY,
+    findDictionaryEntry,
+    getSequenceTokenForEntry,
+    searchDictionary,
+    summarizeDictionaryUsage,
+  } = require(path.join(outDir, "modificationDictionary.js"));
+  const { resolveModificationToken } = require(path.join(outDir, "modificationMapping.js"));
+
+  const symbols = MODIFICATION_DICTIONARY.map((entry) => entry.symbol);
+  assert.equal(new Set(symbols).size, symbols.length, "each residue is listed once");
+  assert.ok(!symbols.some((symbol) => ["A", "C", "G", "U"].includes(symbol)), "plain bases are not dictionary rows");
+
+  MODIFICATION_DICTIONARY.forEach((entry) => {
+    assert.ok(entry.name, `${entry.symbol} has a name`);
+    assert.ok(entry.code === null || entry.code.length === 1, `${entry.symbol}: a code is one character`);
+    // Whatever the dictionary tells the user to type must resolve back to the same residue.
+    const resolved = resolveModificationToken(getSequenceTokenForEntry(entry));
+    assert.equal(resolved && resolved.modification, entry.symbol, `${entry.symbol}: its sequence token resolves to itself`);
+    assert.equal(resolved.base, entry.base, `${entry.symbol}: base matches`);
+  });
+
+  assert.equal(findDictionaryEntry("X").symbol, "acp3U");
+  assert.equal(findDictionaryEntry("*").name, "2-methylthio-N6-isopentenyladenosine");
+  assert.equal(findDictionaryEntry("ms2i6A").code, "*", "a symbol finds the same row as its code");
+  assert.equal(findDictionaryEntry("G"), null, "plain bases are not dictionary hits");
+  assert.equal(findDictionaryEntry("x").base, "U", "the dye-labelled acp3U is drawn as U");
+  assert.equal(findDictionaryEntry("f5Cm").code, "f", "a symbol listed twice keeps the code that can be typed");
+
+  assert.deepEqual(searchDictionary("queuosine").map((entry) => entry.symbol), ["Q", "manQ", "galQ"]);
+  assert.ok(searchDictionary("", "A").every((entry) => entry.base === "A"));
+  assert.equal(searchDictionary("X")[0].symbol, "acp3U", "an exact code hit is listed first");
+  assert.equal(searchDictionary("x")[0].symbol, "acp3U+Cy3B", "codes match case-sensitively");
+  assert.equal(searchDictionary("zzz").length, 0);
+
+  const usage = summarizeDictionaryUsage(createDefaultProject().nucleotides);
+  assert.deepEqual(
+    usage.map((group) => [group.entry.symbol, group.positions.map((position) => position.label)]),
+    [
+      ["D", ["16", "20"]],
+      ["ms2i6A", ["37"]],
+      ["acp3U", ["47"]],
+    ],
+    "usage lists the modified residues of the figure with their positions",
+  );
 }
 
 console.log("structure layout tests passed");

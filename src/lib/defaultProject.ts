@@ -1,4 +1,5 @@
 import { remapProjectToTemplate, materializeTemplate, BUILTIN_TEMPLATES } from "./templates";
+import { getAutoTitle } from "./projectTitle";
 import type { RnaProject } from "./types";
 
 const DEFAULT_SEQUENCE =
@@ -9,8 +10,9 @@ export function createDefaultProject(): RnaProject {
 
   return remapProjectToTemplate(
     {
-      id: "phe-trna-working-layout",
-      title: "Phe tRNA working layout",
+      id: "working-layout",
+      // The title follows the structure on the canvas; see projectTitle.ts.
+      title: getAutoTitle(BUILTIN_TEMPLATES[0]),
       moleculeType: "tRNA",
       sequence: DEFAULT_SEQUENCE.split(""),
       numberingMode: "trna_standard",

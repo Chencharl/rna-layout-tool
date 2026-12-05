@@ -13,6 +13,11 @@ export function createStandaloneSvgMarkup(svgElement: SVGSVGElement, title: stri
     clone.setAttribute("height", String(height));
   }
 
+  // Editor-only hooks stay out of the exported figure.
+  clone
+    .querySelectorAll("[data-canvas-background]")
+    .forEach((node) => node.removeAttribute("data-canvas-background"));
+
   if (!clone.querySelector("title")) {
     const titleNode = document.createElementNS("http://www.w3.org/2000/svg", "title");
     titleNode.textContent = title;

@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 
+import { MODIFICATION_DICTIONARY, findDictionaryEntry } from "@/lib/modificationDictionary";
 import type { RnaLabel, RnaNucleotide } from "@/lib/types";
+
+type MarkKind = "modification" | "adduct" | "note";
 
 type RNAInspectorProps = {
   nucleotide?: RnaNucleotide;
@@ -12,13 +15,20 @@ type RNAInspectorProps = {
   onBaseChange: (value: string) => void;
   onPositionLabelChange: (value: string) => void;
   onCoordinateChange: (key: "x" | "y", value: number) => void;
-  onCreateMark: (kind: "modification" | "adduct" | "note", text: string, color?: string) => void;
+  onCreateMark: (kind: MarkKind, text: string, color?: string) => void;
   onUpdateLabel: (id: string, key: "text" | "color" | "dx" | "dy", value: string | number) => void;
   onRemoveLabel: (id: string) => void;
   onAlignSelectedStem: () => void;
   onInsertAfter: () => void;
   onDeletePoint: () => void;
+  onOpenDictionary: () => void;
 };
+
+const MARK_KINDS: Array<{ kind: MarkKind; label: string; placeholder: string; color: string }> = [
+  { kind: "modification", label: "Residue", placeholder: "Code or symbol, e.g. D or m1A", color: "#b91c1c" },
+  { kind: "adduct", label: "Adduct", placeholder: "Adduct label", color: "#9a3412" },
+  { kind: "note", label: "Note", placeholder: "Free-text note", color: "#475569" },
+];
 
 export function RNAInspector({
   nucleotide,
@@ -36,186 +46,229 @@ export function RNAInspector({
   onAlignSelectedStem,
   onInsertAfter,
   onDeletePoint,
+  onOpenDictionary,
 }: RNAInspectorProps) {
-  const [noteDraft, setNoteDraft] = useState("");
-  const [modificationDraft, setModificationDraft] = useState("");
-  const [adductDraft, setAdductDraft] = useState("");
+  const [markKind, setMarkKind] = useState<MarkKind>("modification");
+  const [markDraft, setMarkDraft] = useState("");
 
   const activeLabel = useMemo(
     () => labelsAtPosition.find((label) => label.id === selectedLabelId) ?? labelsAtPosition[0],
     [labelsAtPosition, selectedLabelId],
   );
+  const activeKind = MARK_KINDS.find((item) => item.kind === markKind) ?? MARK_KINDS[0];
+  const token = nucleotide?.originalToken ?? nucleotide?.modification ?? nucleotide?.base ?? "";
+  const dictionaryEntry = findDictionaryEntry(token);
+
+  function submitMark() {
+    const text = markDraft.trim();
+    if (!text) {
+      return;
+    }
+    onCreateMark(markKind, text, activeKind.color);
+    setMarkDraft("");
+  }
+
+  if (!nucleotide) {
+    return (
+      <div className="inspector">
+        <section className="group">
+          <div className="empty-panel">
+            <p className="empty-title">No position selected</p>
+            <p className="empty-state">
+              Click a base on the canvas to edit its residue, label, and coordinates.
+            </p>
+            {totalPositions > 0 ? (
+              <label className="field">
+                <span>Or jump to a position</span>
+                <select value="" onChange={(event) => onSelectPos(Number(event.target.value))}>
+                  <option value="" disabled>
+                    Choose…
+                  </option>
+                  {Array.from({ length: totalPositions }, (_, index) => index + 1).map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <button type="button" className="button" onClick={onInsertAfter}>
+              Add a base at the 3′ end
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
-    <section className="panel inspector-panel">
-      <div className="section-heading">
-        <h2>Position Editor</h2>
-        <span className="pill">
-          {nucleotide
-            ? `Pos ${nucleotide.positionLabel ?? nucleotide.pos}`
-            : "Choose a position"}
-        </span>
-      </div>
-
-      <div className="inspector-grid">
-        <label className="field">
-          <span>Position</span>
-          <select
-            value={nucleotide?.pos ?? ""}
-            onChange={(event) => onSelectPos(Number(event.target.value))}
-          >
-            {Array.from({ length: totalPositions }, (_, index) => index + 1).map((pos) => (
-              <option key={pos} value={pos}>
-                {pos}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field">
-          <span>Display position label</span>
-          <input
-            value={nucleotide?.positionLabel ?? ""}
-            placeholder="Manual label, e.g. 17A or 20B"
-            onChange={(event) => onPositionLabelChange(event.target.value)}
-            disabled={!nucleotide}
-          />
-          {nucleotide?.sprinzlLabel ? (
-            <small>Reference slot: {nucleotide.sprinzlLabel}</small>
-          ) : null}
-        </label>
-
-        <label className="field">
-          <span>Base / token</span>
-          <input
-            value={nucleotide?.originalToken ?? nucleotide?.modification ?? nucleotide?.base ?? ""}
-            onChange={(event) => onBaseChange(event.target.value)}
-            disabled={!nucleotide}
-          />
-        </label>
-
-        <label className="field">
-          <span>X</span>
-          <input
-            type="number"
-            value={nucleotide?.x ?? 0}
-            onChange={(event) => onCoordinateChange("x", Number(event.target.value))}
-            disabled={!nucleotide}
-          />
-        </label>
-
-        <label className="field">
-          <span>Y</span>
-          <input
-            type="number"
-            value={nucleotide?.y ?? 0}
-            onChange={(event) => onCoordinateChange("y", Number(event.target.value))}
-            disabled={!nucleotide}
-          />
-        </label>
-      </div>
-
-      <div className="inspector-subsection">
-        <h3>Add mark to this position</h3>
-        <div className="custom-mark-row">
-          <input
-            value={modificationDraft}
-            placeholder="Add custom modification"
-            onChange={(event) => setModificationDraft(event.target.value)}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (!modificationDraft.trim()) {
-                return;
-              }
-              onCreateMark("modification", modificationDraft.trim(), "#b91c1c");
-              setModificationDraft("");
-            }}
-          >
-            Add Modification
-          </button>
+    <div className="inspector">
+      <section className="group">
+        <div className="group-heading">
+          <h2>Position {nucleotide.positionLabel ?? nucleotide.sprinzlLabel ?? nucleotide.pos}</h2>
+          <span className="residue-badge">{nucleotide.modification ?? nucleotide.base}</span>
         </div>
-        <div className="custom-mark-row">
-          <input
-            value={adductDraft}
-            placeholder="Add adduct"
-            onChange={(event) => setAdductDraft(event.target.value)}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              if (!adductDraft.trim()) {
-                return;
-              }
-              onCreateMark("adduct", adductDraft.trim(), "#9a3412");
-              setAdductDraft("");
-            }}
-          >
-            Add Adduct
-          </button>
-        </div>
-        <div className="custom-mark-row">
-          <input
-            value={noteDraft}
-            placeholder="Add free-text note"
-            onChange={(event) => setNoteDraft(event.target.value)}
-          />
-          <button
-            type="button"
-            className="ghost-button"
-            onClick={() => {
-              if (!noteDraft.trim()) {
-                return;
-              }
-              onCreateMark("note", noteDraft.trim(), "#475569");
-              setNoteDraft("");
-            }}
-          >
-            Add Note
-          </button>
-        </div>
-      </div>
 
-      <div className="inspector-subsection">
-        <h3>Marks on this position</h3>
-        <div className="mark-pill-row">
-          {labelsAtPosition.length > 0 ? (
-            labelsAtPosition.map((label) => (
+        <div className="field-grid">
+          <label className="field">
+            <span>Index</span>
+            <select
+              value={nucleotide.pos}
+              onChange={(event) => onSelectPos(Number(event.target.value))}
+            >
+              {Array.from({ length: totalPositions }, (_, index) => index + 1).map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Shown label</span>
+            <input
+              value={nucleotide.positionLabel ?? ""}
+              placeholder={nucleotide.sprinzlLabel ?? "e.g. 17A"}
+              onChange={(event) => onPositionLabelChange(event.target.value)}
+            />
+            {nucleotide.sprinzlLabel ? (
+              <small>Reference slot: {nucleotide.sprinzlLabel}</small>
+            ) : null}
+          </label>
+
+          <label className="field full-span">
+            <span>Residue</span>
+            <input
+              className="mono"
+              value={token}
+              list="dictionary-tokens"
+              onChange={(event) => onBaseChange(event.target.value)}
+            />
+            <small>
+              {dictionaryEntry ? (
+                <>
+                  <strong>{dictionaryEntry.symbol}</strong>
+                  {dictionaryEntry.name ? ` · ${dictionaryEntry.name}` : ""}
+                </>
+              ) : (
+                "Plain base. "
+              )}{" "}
+              <button type="button" className="text-link" onClick={onOpenDictionary}>
+                Open dictionary
+              </button>
+            </small>
+          </label>
+
+          <label className="field">
+            <span>X</span>
+            <input
+              type="number"
+              value={nucleotide.x}
+              onChange={(event) => onCoordinateChange("x", Number(event.target.value))}
+            />
+          </label>
+
+          <label className="field">
+            <span>Y</span>
+            <input
+              type="number"
+              value={nucleotide.y}
+              onChange={(event) => onCoordinateChange("y", Number(event.target.value))}
+            />
+          </label>
+        </div>
+
+        <datalist id="dictionary-tokens">
+          {MODIFICATION_DICTIONARY.map((entry) => (
+            <option key={entry.symbol} value={entry.code ?? entry.symbol}>
+              {entry.symbol}
+              {entry.name ? ` · ${entry.name}` : ""}
+            </option>
+          ))}
+        </datalist>
+      </section>
+
+      <section className="group">
+        <div className="group-heading">
+          <h2>Marks</h2>
+          <span className="count">{labelsAtPosition.length}</span>
+        </div>
+
+        <div className="segmented compact" role="group" aria-label="Kind of mark to add">
+          {MARK_KINDS.map((item) => (
+            <button
+              key={item.kind}
+              type="button"
+              className={markKind === item.kind ? "active" : ""}
+              aria-pressed={markKind === item.kind}
+              onClick={() => setMarkKind(item.kind)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="inline-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitMark();
+          }}
+        >
+          <input
+            value={markDraft}
+            placeholder={activeKind.placeholder}
+            list={markKind === "modification" ? "dictionary-tokens" : undefined}
+            aria-label={`${activeKind.label} to add`}
+            onChange={(event) => setMarkDraft(event.target.value)}
+          />
+          <button type="submit" className="button" disabled={!markDraft.trim()}>
+            Add
+          </button>
+        </form>
+        <p className="hint">
+          {markKind === "modification"
+            ? "Replaces the residue at this position."
+            : "Adds a label next to this position; drag it in Move labels mode."}
+        </p>
+
+        {labelsAtPosition.length > 0 ? (
+          <div className="mark-pill-row">
+            {labelsAtPosition.map((label) => (
               <button
                 key={label.id}
                 type="button"
                 className={label.id === activeLabel?.id ? "mark-pill active" : "mark-pill"}
                 onClick={() => onSelectLabel(label.id)}
               >
-                {label.kind}: {label.text}
+                <small>{label.kind}</small>
+                {label.text}
               </button>
-            ))
-          ) : (
-            <p className="empty-state">No mark is attached to this position yet.</p>
-          )}
-        </div>
+            ))}
+          </div>
+        ) : null}
 
-        {activeLabel && (
-          <div className="inspector-grid">
+        {activeLabel ? (
+          <div className="field-grid">
             <label className="field full-span">
-              <span>Selected mark text</span>
+              <span>Mark text</span>
               <input
                 value={activeLabel.text}
                 onChange={(event) => onUpdateLabel(activeLabel.id, "text", event.target.value)}
               />
             </label>
 
-            <label className="field">
+            <label className="field full-span">
               <span>Color</span>
               <input
+                className="mono"
                 value={activeLabel.color}
                 onChange={(event) => onUpdateLabel(activeLabel.id, "color", event.target.value)}
               />
             </label>
 
             <label className="field">
-              <span>dx</span>
+              <span>Offset X</span>
               <input
                 type="number"
                 value={activeLabel.dx}
@@ -224,37 +277,41 @@ export function RNAInspector({
             </label>
 
             <label className="field">
-              <span>dy</span>
+              <span>Offset Y</span>
               <input
                 type="number"
                 value={activeLabel.dy}
                 onChange={(event) => onUpdateLabel(activeLabel.id, "dy", Number(event.target.value))}
               />
             </label>
-          </div>
-        )}
-      </div>
 
-      <div className="button-grid inspector-actions">
-        <button type="button" className="ghost-button" onClick={onAlignSelectedStem} disabled={!nucleotide}>
-          Align Selected Ladder
-        </button>
-        <button type="button" onClick={onInsertAfter}>
-          Add After Selected
-        </button>
-        {activeLabel ? (
-          <button type="button" className="ghost-button" onClick={() => onRemoveLabel(activeLabel.id)}>
-            Remove Mark
+            <button
+              type="button"
+              className="button full-span"
+              onClick={() => onRemoveLabel(activeLabel.id)}
+            >
+              Remove this mark
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="group">
+        <div className="group-heading">
+          <h2>Edit points</h2>
+        </div>
+        <div className="button-stack">
+          <button type="button" className="button" onClick={onAlignSelectedStem}>
+            Straighten this stem
           </button>
-        ) : (
-          <button type="button" className="ghost-button" disabled>
-            Remove Mark
+          <button type="button" className="button" onClick={onInsertAfter}>
+            Insert a base after this one
           </button>
-        )}
-        <button type="button" className="danger-button" onClick={onDeletePoint}>
-          Delete Point
-        </button>
-      </div>
-    </section>
+          <button type="button" className="button danger" onClick={onDeletePoint}>
+            Delete this base
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }

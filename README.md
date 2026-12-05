@@ -15,6 +15,8 @@ reference sequence + fixed structure template + annotation table -> publication-
 - Displays nucleotides as editable SVG text for publication output.
 - Draws base-pairing lines from template-defined pairs or user-provided dot-bracket input.
 - Recognizes lab modification codes and symbols from `symblol_notebook/symbol_mapping.csv`.
+- Shows that table in the editor as a searchable dictionary: which modified residues the figure contains and where, and a click to place a residue on the selected base.
+- Titles a figure after its layout (`tRNA cloverleaf working layout`, `5S rRNA working layout`); the title follows the layout until you type your own.
 - Supports manual display position labels, including ambiguous tRNA positions such as `17A`, `20A`, and `20B`.
 - Supports separate annotation layers for modifications, bisulfite candidates, terminal chemistry, isoforms, truncations, and extensions.
 - Exports SVG, PNG, and figure JSON.
@@ -33,9 +35,9 @@ The old artificial `rRNA Compact Fold` behavior has been replaced. rRNA renderin
 
 tRNA layout uses a Sprinzl-style scaffold, but some positions need human judgment. In particular, positions such as `17`, `17A`, `20`, `20A`, and `20B` should be manually confirmed.
 
-Use the `Position Editor` panel:
+Click a base on the canvas and use the `Position` tab on the right:
 
-- `Display position label`: the label shown on the figure.
+- `Shown label`: the label shown on the figure.
 - `Reference slot`: the template slot used as a coordinate reference.
 
 This lets the user decide whether a nucleotide should be labeled `17A`, `20B`, left blank, or given another lab-specific label.

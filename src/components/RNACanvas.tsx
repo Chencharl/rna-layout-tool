@@ -16,6 +16,12 @@ import type { RnaLabel, RnaProject, RnaStem } from "@/lib/types";
 
 type CanvasMode = "move-bases" | "move-labels" | "edit-bonds";
 
+const CANVAS_MODES: Array<{ mode: CanvasMode; label: string }> = [
+  { mode: "move-bases", label: "Move bases" },
+  { mode: "move-labels", label: "Move labels" },
+  { mode: "edit-bonds", label: "Edit pairs" },
+];
+
 type RNACanvasProps = {
   project: RnaProject;
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -25,6 +31,8 @@ type RNACanvasProps = {
   onFit: () => void;
   mode: CanvasMode;
   selectedPos: number | null;
+  /** Rendered under the canvas: notices, hints, and the current selection. */
+  statusBar?: React.ReactNode;
   onModeChange: (mode: CanvasMode) => void;
   onSelectPos: (pos: number | null) => void;
   onNucleotidePositionChange: (pos: number, x: number, y: number) => void;
@@ -280,6 +288,7 @@ export function RNACanvas({
   onFit,
   mode,
   selectedPos,
+  statusBar,
   onModeChange,
   onSelectPos,
   onNucleotidePositionChange,
@@ -431,15 +440,15 @@ export function RNACanvas({
     : null;
 
   function clientToSvg(clientX: number, clientY: number) {
-    if (!svgRef.current) {
+    // The screen matrix accounts for the viewBox and for letterboxing when the
+    // canvas area does not have the same aspect ratio as the figure.
+    const matrix = svgRef.current?.getScreenCTM();
+    if (!matrix) {
       return { x: 0, y: 0 };
     }
 
-    const rect = svgRef.current.getBoundingClientRect();
-    return {
-      x: viewX + ((clientX - rect.left) / rect.width) * viewWidth,
-      y: viewY + ((clientY - rect.top) / rect.height) * viewHeight,
-    };
+    const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    return { x: point.x, y: point.y };
   }
 
   function handleMouseMove(event: React.MouseEvent<SVGSVGElement>) {
@@ -517,51 +526,51 @@ export function RNACanvas({
   }
 
   function handleCanvasClick(event: React.MouseEvent<SVGSVGElement>) {
+    // Only a click on empty canvas clears the selection. The click that follows
+    // a press on a base or label bubbles up here too and must leave it alone.
+    const target = event.target as Element;
+    if (target !== event.currentTarget && !target.hasAttribute("data-canvas-background")) {
+      return;
+    }
+
     onSelectPos(null);
   }
 
   return (
-    <section className="canvas-panel">
-      <div className="section-heading canvas-heading">
-        <div>
-          <h2>Canvas</h2>
-          <p>
-            {isConventionalTRna
-              ? `${project.title} as a connected tRNA cloverleaf map. Each nucleotide stays on one continuous RNA chain while stem pairings remain visible.`
-              : isFiveSRrna
-                ? `${project.title} on a fixed 5S rRNA secondary-structure template. Pairing lines and coordinates come from the template, not from structure prediction.`
-              : `${project.title} with a continuous 5&apos;&rarr;3&apos; RNA backbone and publication-style secondary-structure scaffold. Drag bases, drag marks, or edit pair bonds directly.`}
-          </p>
+    <section className="stage" aria-label="Canvas">
+      <div className="stage-toolbar">
+        <div className="segmented" role="group" aria-label="Canvas tool">
+          {CANVAS_MODES.map((item) => (
+            <button
+              key={item.mode}
+              type="button"
+              className={mode === item.mode ? "active" : ""}
+              aria-pressed={mode === item.mode}
+              onClick={() => onModeChange(item.mode)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div className="canvas-actions">
+        <div className="zoom-group" role="group" aria-label="Zoom">
           <button
             type="button"
-            className={mode === "move-bases" ? "active-button" : ""}
-            onClick={() => onModeChange("move-bases")}
+            className="button icon"
+            aria-label="Zoom out"
+            onClick={() => onZoomChange(Math.max(zoom - 0.2, 0.4))}
           >
-            Move Bases
+            −
           </button>
+          <span className="zoom-value">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
-            className={mode === "move-labels" ? "active-button" : ""}
-            onClick={() => onModeChange("move-labels")}
+            className="button icon"
+            aria-label="Zoom in"
+            onClick={() => onZoomChange(Math.min(zoom + 0.2, 3))}
           >
-            Move Labels
+            +
           </button>
-          <button
-            type="button"
-            className={mode === "edit-bonds" ? "active-button" : ""}
-            onClick={() => onModeChange("edit-bonds")}
-          >
-            Edit Bonds
-          </button>
-          <button type="button" onClick={() => onZoomChange(Math.min(zoom + 0.2, 3))}>
-            Zoom In
-          </button>
-          <button type="button" onClick={() => onZoomChange(Math.max(zoom - 0.2, 0.4))}>
-            Zoom Out
-          </button>
-          <button type="button" onClick={onFit}>
+          <button type="button" className="button" onClick={onFit}>
             Fit
           </button>
         </div>
@@ -586,6 +595,7 @@ export function RNACanvas({
             height={project.settings.canvasHeight}
             fill={theme.background}
             rx="24"
+            data-canvas-background=""
           />
           {isBubble ? (
             <g pointerEvents="none">
@@ -1142,6 +1152,7 @@ export function RNACanvas({
           ) : null}
         </svg>
       </div>
+      {statusBar}
     </section>
   );
 }
