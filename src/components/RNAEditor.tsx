@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { ModificationDictionary } from "@/components/ModificationDictionary";
 import { RNACanvas } from "@/components/RNACanvas";
 import { RNAInspector } from "@/components/RNAInspector";
 import { RNAToolbar } from "@/components/RNAToolbar";
@@ -17,6 +18,9 @@ import {
   slugifyTitle,
 } from "@/lib/projectIO";
 import { projectReducer } from "@/lib/projectReducer";
+import { getAutoTitle } from "@/lib/projectTitle";
+import { RRNA_5_8S_REFERENCE_SEQUENCE } from "@/lib/rrna5_8s";
+import { RRNA_5S_REFERENCE_SEQUENCE } from "@/lib/rrna5s";
 import { formatSequenceTokens, parseSequenceInput, validateSequenceTokens } from "@/lib/sequence";
 import {
   BUILTIN_TEMPLATES,
@@ -36,6 +40,18 @@ import type {
 
 const INITIAL_PROJECT = createDefaultProject();
 type CanvasMode = "move-bases" | "move-labels" | "edit-bonds";
+type SidePanel = "position" | "dictionary";
+
+const REFERENCE_SEQUENCES: Record<string, string> = {
+  rrna_5s_secondary_structure: RRNA_5S_REFERENCE_SEQUENCE,
+  rrna_5_8s_secondary_structure: RRNA_5_8S_REFERENCE_SEQUENCE,
+};
+
+const MODE_HINTS: Record<CanvasMode, string> = {
+  "move-bases": "Drag a base to move it. Click a base to edit it.",
+  "move-labels": "Drag a label to reposition it.",
+  "edit-bonds": "Click two bases to add a pair line. Click a pair line to remove it.",
+};
 type StemAlignmentGroup = {
   topOrLeft: number[];
   bottomOrRight: number[];
@@ -149,19 +165,25 @@ export function RNAEditor() {
     formatSequenceTokens(INITIAL_PROJECT.sequence),
   );
   const [secondaryStructureText, setSecondaryStructureText] = useState("");
-  const [sequenceMessage, setSequenceMessage] = useState<ValidationMessage | null>(null);
-  const [editorMessage, setEditorMessage] = useState<ValidationMessage | null>(null);
+  // One notice at a time, shown in the status bar under the canvas.
+  const [notice, setNotice] = useState<ValidationMessage | null>(null);
+  const setSequenceMessage = setNotice;
+  const setEditorMessage = setNotice;
+  // The title follows the layout preset until the user types their own.
+  const [titleIsAuto, setTitleIsAuto] = useState(true);
+  const [sidePanel, setSidePanel] = useState<SidePanel>("position");
   const initialViewport = getViewportForProject(INITIAL_PROJECT);
   const [zoom, setZoom] = useState(initialViewport.zoom);
   const [viewportCenter, setViewportCenter] = useState(initialViewport.center);
   const [canvasMode, setCanvasMode] = useState<CanvasMode>("move-bases");
-  const [selectedPos, setSelectedPos] = useState<number | null>(8);
-  const [selectedLabelId, setSelectedLabelId] = useState<string | null>("label-8");
+  const [selectedPos, setSelectedPos] = useState<number | null>(null);
+  const [selectedLabelId, setSelectedLabelId] = useState<string | null>(null);
   const [bondStartPos, setBondStartPos] = useState<number | null>(null);
   const [transparentPng, setTransparentPng] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
   const templateInputRef = useRef<HTMLInputElement>(null);
+  const importMenuRef = useRef<HTMLDetailsElement>(null);
 
   const selectedNucleotide = useMemo(
     () => project.nucleotides.find((nucleotide) => nucleotide.pos === selectedPos),
@@ -179,6 +201,16 @@ export function RNAEditor() {
   useEffect(() => {
     setSequenceText(formatSequenceTokens(project.sequence));
   }, [project.sequence]);
+
+  // Confirmations fade out; warnings and errors stay until the next action.
+  useEffect(() => {
+    if (notice?.level !== "success") {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (labelsAtPosition.length === 0) {
@@ -235,9 +267,9 @@ export function RNAEditor() {
     setZoom(nextViewport.zoom);
     setViewportCenter(nextViewport.center);
     setSelectedPos((current) =>
-      current === null ? nextProject.nucleotides[0]?.pos ?? null : Math.min(current, nextProject.nucleotides.length),
+      current === null ? null : Math.min(current, nextProject.nucleotides.length),
     );
-    setSelectedLabelId(nextProject.labels[0]?.id ?? null);
+    setSelectedLabelId(null);
   }
 
   function handleSequenceChange(value: string) {
@@ -286,11 +318,12 @@ export function RNAEditor() {
       return;
     }
 
-    replaceProject(remapProjectToTemplate(project, template));
+    const remapped = remapProjectToTemplate(project, template);
+    replaceProject(titleIsAuto ? { ...remapped, title: getAutoTitle(template) } : remapped);
     setEditorMessage({
       id: "template-switch-success",
       level: "success",
-      text: `Applied layout preset "${template.name}" to ${project.sequence.length} positions.`,
+      text: `Switched to the ${template.name} layout.`,
     });
   }
 
@@ -347,6 +380,7 @@ export function RNAEditor() {
     }
 
     replaceProject(result.project);
+    setTitleIsAuto(false);
     setEditorMessage({
       id: "project-import-success",
       level: "success",
@@ -606,162 +640,179 @@ export function RNAEditor() {
     });
   }
 
+  const currentTemplate = getTemplateById(project.templateId, templates);
+  const autoTitle = currentTemplate ? getAutoTitle(currentTemplate) : "Working layout";
+  const referenceSequence = REFERENCE_SEQUENCES[project.templateId];
+  const referenceSequenceLength =
+    referenceSequence &&
+    (project.mappingWarnings?.length ?? 0) > 0 &&
+    project.sequence.join("") !== referenceSequence
+      ? referenceSequence.length
+      : null;
+  const sequenceError =
+    notice?.level === "error" && notice.id.startsWith("sequence-") ? notice.text : null;
+  const selectedPositionLabel = selectedNucleotide
+    ? selectedNucleotide.positionLabel ??
+      selectedNucleotide.sprinzlLabel ??
+      selectedNucleotide.sequenceIndex?.toString() ??
+      selectedNucleotide.pos.toString()
+    : null;
+
+  function closeImportMenu() {
+    if (importMenuRef.current) {
+      importMenuRef.current.open = false;
+    }
+  }
+
+  function handleThemeChange(value: RnaProject["settings"]["theme"]) {
+    const isRrnaTemplate =
+      project.templateId === "rrna_5s_secondary_structure" ||
+      project.templateId === "rrna_5_8s_secondary_structure";
+    const crossesBubble = (value === "bubble") !== (project.settings.theme === "bubble");
+
+    // rRNA templates use a different arrangement in the Bubble theme, so
+    // entering or leaving it rebuilds the scaffold for the new theme.
+    if (isRrnaTemplate && crossesBubble && currentTemplate) {
+      replaceProject(
+        remapProjectToTemplate(
+          { ...project, settings: { ...project.settings, theme: value } },
+          currentTemplate,
+        ),
+      );
+      return;
+    }
+
+    dispatch({ type: "update_setting", key: "theme", value });
+  }
+
+  const statusBar = (
+    <div className="statusbar" role="status" aria-live="polite">
+      <span className={notice ? `status-message ${notice.level}` : "status-message"}>
+        {notice?.text ?? MODE_HINTS[canvasMode]}
+      </span>
+      <span className="status-meta">
+        {selectedNucleotide
+          ? `Position ${selectedPositionLabel} · ${selectedNucleotide.modification ?? selectedNucleotide.base}`
+          : "No selection"}
+      </span>
+    </div>
+  );
+
   return (
-    <section className="editor-grid">
-      <RNAToolbar
-        project={project}
-        templates={templates}
-        sequenceText={sequenceText}
-        secondaryStructureText={secondaryStructureText}
-        transparentPng={transparentPng}
-        projectInputRef={projectInputRef}
-        templateInputRef={templateInputRef}
-        onTitleChange={(value) => dispatch({ type: "update_title", title: value })}
-        onTemplateChange={handleTemplateChange}
-        onMoleculeTypeChange={(value) =>
-          dispatch({ type: "update_molecule_type", moleculeType: value })
-        }
-        onSequenceChange={handleSequenceChange}
-        onSecondaryStructureChange={setSecondaryStructureText}
-        onApplySecondaryStructure={handleApplySecondaryStructure}
-        onReapplyLayout={() => {
-          const template = getTemplateById(project.templateId, templates);
-          if (!template) {
-            return;
-          }
-          replaceProject(remapProjectToTemplate(project, template));
-          setEditorMessage({
-            id: "layout-reset",
-            level: "success",
-            text: `Rebuilt the scaffold for ${project.sequence.length} positions.`,
-          });
-        }}
-        onToggleSetting={handleToggleSetting}
-        onThemeChange={(value) => {
-          const isRrnaTemplate =
-            project.templateId === "rrna_5s_secondary_structure" ||
-            project.templateId === "rrna_5_8s_secondary_structure";
-          const crossesBubble = (value === "bubble") !== (project.settings.theme === "bubble");
-          const template = getTemplateById(project.templateId, templates);
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+            <path d="M7 21 14 7l7 14" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <circle cx="7" cy="21" r="4.2" className="brand-dot" />
+            <circle cx="14" cy="7" r="4.2" className="brand-dot accent" />
+            <circle cx="21" cy="21" r="4.2" className="brand-dot" />
+          </svg>
+          <h1>RNA Layout Tool</h1>
+        </div>
 
-          // rRNA templates use a different arrangement in the Bubble theme, so
-          // entering or leaving it rebuilds the scaffold for the new theme.
-          if (isRrnaTemplate && crossesBubble && template) {
-            replaceProject(
-              remapProjectToTemplate(
-                { ...project, settings: { ...project.settings, theme: value } },
-                template,
-              ),
-            );
-            return;
-          }
-
-          dispatch({ type: "update_setting", key: "theme", value });
-        }}
-        onFontSettingChange={(key, value) =>
-          dispatch({ type: "update_setting", key, value })
-        }
-        onExportProject={handleExportProject}
-        onExportSvg={handleExportSvg}
-        onExportPng={handleExportPng}
-        onTransparentPngChange={setTransparentPng}
-        onProjectFileSelected={(event) => {
-          const file = event.target.files?.[0];
-          if (file) {
-            void handleProjectImport(file);
-          }
-          event.target.value = "";
-        }}
-        onTemplateFileSelected={(event) => {
-          const file = event.target.files?.[0];
-          if (file) {
-            void handleTemplateImport(file);
-          }
-          event.target.value = "";
-        }}
-      />
-
-      <div className="editor-main">
-        <div className="main-top-grid">
-          <RNAInspector
-            nucleotide={selectedNucleotide}
-            labelsAtPosition={labelsAtPosition}
-            selectedLabelId={selectedLabel?.id ?? null}
-            totalPositions={project.nucleotides.length}
-            onSelectPos={setSelectedPos}
-            onSelectLabel={setSelectedLabelId}
-            onBaseChange={(value) => {
-              if (!selectedPos) {
-                return;
-              }
-              dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value });
+        <div className="title-block">
+          <input
+            className="title-input"
+            aria-label="Figure title"
+            value={project.title}
+            placeholder={autoTitle}
+            // Sized to its text so the layout summary sits right after the title.
+            style={{ width: `${Math.max((project.title || autoTitle).length, 12) + 3}ch` }}
+            onChange={(event) => {
+              dispatch({ type: "update_title", title: event.target.value });
+              setTitleIsAuto(event.target.value.trim() === "");
             }}
-            onPositionLabelChange={(value) => {
-              if (!selectedPos) {
-                return;
+            onBlur={() => {
+              if (!project.title.trim()) {
+                dispatch({ type: "update_title", title: autoTitle });
+                setTitleIsAuto(true);
               }
-              dispatch({
-                type: "update_nucleotide",
-                pos: selectedPos,
-                key: "positionLabel",
-                value,
-              });
-            }}
-            onCoordinateChange={(key, value) => {
-              if (!selectedPos || Number.isNaN(value)) {
-                return;
-              }
-              dispatch({ type: "update_nucleotide", pos: selectedPos, key, value });
-            }}
-            onCreateMark={(kind, text, color) => {
-              if (!selectedPos) {
-                return;
-              }
-
-              if (kind === "modification") {
-                dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value: text });
-                return;
-              }
-
-              createCanvasLabel(selectedPos, kind, text, color);
-            }}
-            onUpdateLabel={(id, key, value) => {
-              dispatch({ type: "update_label", id, patch: { [key]: value } });
-            }}
-            onRemoveLabel={(id) => {
-              dispatch({ type: "remove_label_by_id", id });
-            }}
-            onAlignSelectedStem={handleAlignSelectedStem}
-            onInsertAfter={() => {
-              const anchor = selectedNucleotide ?? project.nucleotides.at(-1);
-              if (!anchor) {
-                return;
-              }
-              dispatch({
-                type: "insert_nucleotide",
-                afterPos: anchor.pos,
-                base: "A",
-                x: anchor.x + 42,
-                y: anchor.y,
-              });
-              setSelectedPos(anchor.pos + 1);
-              setSelectedLabelId(null);
-            }}
-            onDeletePoint={() => {
-              if (!selectedPos) {
-                return;
-              }
-              dispatch({ type: "delete_nucleotide", pos: selectedPos });
-              setSelectedPos((current) => {
-                if (!current) {
-                  return null;
-                }
-                return Math.max(1, current - 1);
-              });
-              setSelectedLabelId(null);
             }}
           />
+          <span className="title-meta">
+            {currentTemplate?.name ?? project.templateId} · {project.sequence.length} nt
+          </span>
         </div>
+
+        <div className="topbar-actions">
+          <details className="menu" ref={importMenuRef}>
+            <summary className="button">Import</summary>
+            <div className="menu-list">
+              <button
+                type="button"
+                onClick={() => {
+                  closeImportMenu();
+                  projectInputRef.current?.click();
+                }}
+              >
+                Project JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeImportMenu();
+                  templateInputRef.current?.click();
+                }}
+              >
+                Template JSON
+              </button>
+            </div>
+          </details>
+          <span className="action-label">Export</span>
+          <div className="button-group">
+            <button type="button" className="button" onClick={handleExportProject}>
+              JSON
+            </button>
+            <button type="button" className="button" onClick={() => void handleExportPng()}>
+              PNG
+            </button>
+            <button type="button" className="button primary" onClick={handleExportSvg}>
+              SVG
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="workspace">
+        <RNAToolbar
+          project={project}
+          templates={templates}
+          sequenceText={sequenceText}
+          sequenceError={sequenceError}
+          secondaryStructureText={secondaryStructureText}
+          transparentPng={transparentPng}
+          referenceSequenceLength={referenceSequenceLength}
+          onTemplateChange={handleTemplateChange}
+          onMoleculeTypeChange={(value) =>
+            dispatch({ type: "update_molecule_type", moleculeType: value })
+          }
+          onSequenceChange={handleSequenceChange}
+          onLoadReferenceSequence={() => {
+            if (referenceSequence) {
+              handleSequenceChange(referenceSequence);
+            }
+          }}
+          onSecondaryStructureChange={setSecondaryStructureText}
+          onApplySecondaryStructure={handleApplySecondaryStructure}
+          onReapplyLayout={() => {
+            if (!currentTemplate) {
+              return;
+            }
+            replaceProject(remapProjectToTemplate(project, currentTemplate));
+            setEditorMessage({
+              id: "layout-reset",
+              level: "success",
+              text: `Rebuilt the layout for ${project.sequence.length} positions.`,
+            });
+          }}
+          onToggleSetting={handleToggleSetting}
+          onThemeChange={handleThemeChange}
+          onFontSettingChange={(key, value) => dispatch({ type: "update_setting", key, value })}
+          onTransparentPngChange={setTransparentPng}
+          onOpenDictionary={() => setSidePanel("dictionary")}
+        />
+
         <RNACanvas
           project={project}
           svgRef={svgRef}
@@ -775,6 +826,7 @@ export function RNAEditor() {
           }}
           mode={canvasMode}
           selectedPos={selectedPos}
+          statusBar={statusBar}
           onModeChange={setCanvasMode}
           onSelectPos={(pos) => {
             setSelectedPos(pos);
@@ -798,7 +850,156 @@ export function RNAEditor() {
             }
           }}
         />
+
+        <aside className="sidebar sidebar-right" aria-label="Position editor and dictionary">
+          <div className="tabs" role="tablist" aria-label="Right panel">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidePanel === "position"}
+              className={sidePanel === "position" ? "tab active" : "tab"}
+              onClick={() => setSidePanel("position")}
+            >
+              Position
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidePanel === "dictionary"}
+              className={sidePanel === "dictionary" ? "tab active" : "tab"}
+              onClick={() => setSidePanel("dictionary")}
+            >
+              Dictionary
+            </button>
+          </div>
+
+          {sidePanel === "position" ? (
+            <RNAInspector
+              nucleotide={selectedNucleotide}
+              labelsAtPosition={labelsAtPosition}
+              selectedLabelId={selectedLabel?.id ?? null}
+              totalPositions={project.nucleotides.length}
+              onSelectPos={setSelectedPos}
+              onSelectLabel={setSelectedLabelId}
+              onOpenDictionary={() => setSidePanel("dictionary")}
+              onBaseChange={(value) => {
+                if (!selectedPos) {
+                  return;
+                }
+                dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value });
+              }}
+              onPositionLabelChange={(value) => {
+                if (!selectedPos) {
+                  return;
+                }
+                dispatch({
+                  type: "update_nucleotide",
+                  pos: selectedPos,
+                  key: "positionLabel",
+                  value,
+                });
+              }}
+              onCoordinateChange={(key, value) => {
+                if (!selectedPos || Number.isNaN(value)) {
+                  return;
+                }
+                dispatch({ type: "update_nucleotide", pos: selectedPos, key, value });
+              }}
+              onCreateMark={(kind, text, color) => {
+                if (!selectedPos) {
+                  return;
+                }
+
+                if (kind === "modification") {
+                  dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value: text });
+                  return;
+                }
+
+                createCanvasLabel(selectedPos, kind, text, color);
+              }}
+              onUpdateLabel={(id, key, value) => {
+                dispatch({ type: "update_label", id, patch: { [key]: value } });
+              }}
+              onRemoveLabel={(id) => {
+                dispatch({ type: "remove_label_by_id", id });
+              }}
+              onAlignSelectedStem={handleAlignSelectedStem}
+              onInsertAfter={() => {
+                const anchor = selectedNucleotide ?? project.nucleotides.at(-1);
+                if (!anchor) {
+                  return;
+                }
+                dispatch({
+                  type: "insert_nucleotide",
+                  afterPos: anchor.pos,
+                  base: "A",
+                  x: anchor.x + 42,
+                  y: anchor.y,
+                });
+                setSelectedPos(anchor.pos + 1);
+                setSelectedLabelId(null);
+              }}
+              onDeletePoint={() => {
+                if (!selectedPos) {
+                  return;
+                }
+                dispatch({ type: "delete_nucleotide", pos: selectedPos });
+                setSelectedPos((current) => {
+                  if (!current) {
+                    return null;
+                  }
+                  return Math.max(1, current - 1);
+                });
+                setSelectedLabelId(null);
+              }}
+            />
+          ) : (
+            <ModificationDictionary
+              nucleotides={project.nucleotides}
+              selectedNucleotide={selectedNucleotide}
+              onSelectPos={setSelectedPos}
+              onApply={(token, entry) => {
+                if (!selectedPos) {
+                  return;
+                }
+                dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value: token });
+                setNotice({
+                  id: "dictionary-apply",
+                  level: "success",
+                  text: `Position ${selectedPositionLabel} set to ${entry.symbol}.`,
+                });
+              }}
+            />
+          )}
+        </aside>
       </div>
-    </section>
+
+      <input
+        ref={projectInputRef}
+        type="file"
+        accept="application/json"
+        className="hidden-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) {
+            void handleProjectImport(file);
+          }
+          event.target.value = "";
+        }}
+      />
+      <input
+        ref={templateInputRef}
+        type="file"
+        accept="application/json"
+        className="hidden-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) {
+            void handleTemplateImport(file);
+          }
+          event.target.value = "";
+        }}
+      />
+    </div>
   );
 }

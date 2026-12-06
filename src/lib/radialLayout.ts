@@ -5,13 +5,15 @@ import type { RnaNucleotide, RnaStem } from "./types";
  *
  * Coordinates are built from a pairing map, never from a prediction:
  *   - stacked pairs become ladders,
- *   - hairpin loops are arcs that bulge away from their helix,
- *   - a loop with one inner helix keeps the arm straight; the longer side bulges,
+ *   - hairpin loops are circles through the last pair of their helix,
+ *   - an internal loop is a circle too: the two helices are parallel chords of
+ *     it, so the arm stays straight and both strands bow outward,
+ *   - a bulge on one strand keeps the helix stacked and bows out on that side,
  *   - a junction places its helices on a circle, or at fixed exit angles when
  *     the template supplies them,
  *   - the unpaired exterior follows the headings a template supplies (a strand
- *     drawn as a polyline with helices standing on it). Without headings it is
- *     a baseline, or an open ring when it is long.
+ *     with helices standing on it, corners rounded over a few steps). Without
+ *     headings it is a baseline, or an open ring when it is long.
  */
 
 export type RadialPoint = { x: number; y: number };
@@ -46,6 +48,17 @@ const RADIAL_MARGIN = 70;
 const EXTERIOR_RING_THRESHOLD = 12;
 const SIBLING_STEM_GAP = 2.4;
 const TWO_PI = Math.PI * 2;
+/**
+ * In a round internal loop the shorter strand is spread over the same arc as
+ * the longer one. Its steps may stretch up to this factor; past that the loop
+ * is sized for the stretched short strand and the long strand bows out further.
+ */
+const INTERNAL_LOOP_MAX_STRETCH = 1.75;
+/** A corner of the exterior strand turns at most this many degrees per step. */
+const EXTERIOR_CORNER_STEP = 20;
+const EXTERIOR_CORNER_MAX_STEPS = 4;
+/** Step, in drawing units, of the search that fits a junction with fixed exit angles. */
+const JUNCTION_SEARCH_STEP = 2;
 
 /**
  * Extra room (in backbone steps) between a loop's closing pair and a helix that
@@ -97,6 +110,61 @@ function solveRadius(chords: number[]): number {
 
   return high;
 }
+
+/**
+ * Radius of the circle that carries two parallel pairs and `sideSteps` backbone
+ * steps between them on each side.
+ */
+function solveInternalLoopRadius(pairWidth: number, spacing: number, sideSteps: number): number {
+  const totalAngle = (radius: number) =>
+    4 * Math.asin(Math.min(1, pairWidth / (2 * radius))) +
+    4 * sideSteps * Math.asin(Math.min(1, spacing / (2 * radius)));
+  let low = Math.max(pairWidth, spacing) / 2;
+  let high = low * 2 + sideSteps * spacing;
+  while (totalAngle(high) > TWO_PI) {
+    high *= 2;
+  }
+
+  for (let iteration = 0; iteration < 60; iteration += 1) {
+    const centre = (low + high) / 2;
+    if (totalAngle(centre) > TWO_PI) {
+      low = centre;
+    } else {
+      high = centre;
+    }
+  }
+
+  return high;
+}
+
+/** `count` points evenly spaced on the circle around `centre`, between `from` and `to`, on the `outward` side. */
+function circleRun(
+  centre: RadialPoint,
+  from: RadialPoint,
+  to: RadialPoint,
+  count: number,
+  outward: RadialPoint,
+): RadialPoint[] {
+  if (count <= 0) {
+    return [];
+  }
+
+  const radius = distance(centre, from);
+  const start = Math.atan2(from.y - centre.y, from.x - centre.x);
+  const end = Math.atan2(to.y - centre.y, to.x - centre.x);
+  let sweep = Math.atan2(Math.sin(end - start), Math.cos(end - start));
+  const half = start + sweep / 2;
+  if (Math.cos(half) * outward.x + Math.sin(half) * outward.y < 0) {
+    sweep -= Math.sign(sweep || 1) * TWO_PI;
+  }
+
+  return Array.from({ length: count }, (_, index) => {
+    const angle = start + (sweep * (index + 1)) / (count + 1);
+    return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };
+  });
+}
+
+const wrapDegrees = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 
 /** Keep only properly nested pairs so the structure can be drawn without crossings. */
 function buildPartnerTable(count: number, pairs: Array<[number, number]>): Array<number | null> {
@@ -286,7 +354,12 @@ function buildRadialLayoutOnce(
 
   const points: Array<RadialPoint | null> = Array.from({ length: count }, () => null);
 
-  /** Junction with helices at fixed exit angles: compact centre, unpaired runs bulge outward. */
+  /**
+   * Junction with helices at fixed exit angles. Every helix leaves along its
+   * own exit direction from a common centre, at its own distance. The centre
+   * and the distances are chosen so that no backbone step across the junction
+   * is much longer than it needs to be; unpaired runs bow outward.
+   */
   function placeGuidedJunction(
     items: LoopItem[],
     exits: number[],
@@ -297,31 +370,21 @@ function buildRadialLayoutOnce(
     const across = unit(subtract(closePoint, openPoint), quarterTurn(direction));
     const base = middle(openPoint, closePoint);
     const helices = items.filter((item): item is Extract<LoopItem, { kind: "stem" }> => item.kind === "stem");
-    const ends = (rho: number) => {
-      const centre = add(base, times(direction, rho));
+    const frames = exits.map((degrees) => {
+      const travel = (degrees * Math.PI) / 180;
       return {
-        centre,
-        helices: exits.map((degrees) => {
-          const travel = (degrees * Math.PI) / 180;
-          const outwardDirection = add(times(direction, -Math.cos(travel)), times(across, -Math.sin(travel)));
-          const tangent = add(times(direction, Math.sin(travel)), times(across, -Math.cos(travel)));
-          const foot = add(centre, times(outwardDirection, rho));
-          return {
-            open: subtract(foot, times(tangent, pairWidth / 2)),
-            close: add(foot, times(tangent, pairWidth / 2)),
-            direction: outwardDirection,
-          };
-        }),
+        outward: add(times(direction, -Math.cos(travel)), times(across, -Math.sin(travel))),
+        tangent: add(times(direction, Math.sin(travel)), times(across, -Math.cos(travel))),
       };
-    };
-    const gaps = (rho: number) => {
-      const placed = ends(rho).helices;
-      const values: number[] = [distance(openPoint, placed[0].open)];
-      for (let index = 1; index < placed.length; index += 1) {
-        values.push(distance(placed[index - 1].close, placed[index].open));
-      }
-      values.push(distance(placed[placed.length - 1].close, closePoint));
-      return values;
+    });
+    type HelixEnd = { open: RadialPoint; close: RadialPoint; direction: RadialPoint };
+    const helixEnd = (centre: RadialPoint, index: number, reach: number): HelixEnd => {
+      const foot = add(centre, times(frames[index].outward, reach));
+      return {
+        open: subtract(foot, times(frames[index].tangent, pairWidth / 2)),
+        close: add(foot, times(frames[index].tangent, pairWidth / 2)),
+        direction: frames[index].outward,
+      };
     };
 
     // Unpaired bases waiting between consecutive helices, in travel order.
@@ -339,19 +402,109 @@ function buildRadialLayoutOnce(
     // Each gap must fit one step, and a run of bases must not bulge deeper than
     // a half circle, or it would curl back onto the helix it leaves.
     const needed = waiting.map((bases) => Math.max(spacing * 0.98, ((bases + 1) * spacing * 2) / Math.PI));
+    const run = (from: RadialPoint, to: RadialPoint, bases: number, centre: RadialPoint) =>
+      arcRun(from, to, bases, spacing, unit(subtract(middle(from, to), centre), direction));
+    const clearance = spacing * 0.9;
+    const collides = (candidates: RadialPoint[], placed: RadialPoint[]) =>
+      candidates.some((candidate) => placed.some((point) => distance(candidate, point) < clearance));
 
-    let rho = pairWidth / 2;
-    while (rho < pairWidth * 40 && gaps(rho).some((gap, index) => gap < needed[index])) {
-      rho += 1;
+    type Fit = { centre: RadialPoint; ends: HelixEnd[]; worst: number; total: number };
+    let best: Fit | null = null;
+    const limit = pairWidth * 12;
+
+    for (let drop = pairWidth / 2; drop <= limit; drop += JUNCTION_SEARCH_STEP) {
+      const centre = add(base, times(direction, drop));
+      // The closing helix (its last two pairs) is already in place.
+      const placed: RadialPoint[] = [
+        openPoint,
+        closePoint,
+        subtract(openPoint, times(direction, spacing)),
+        subtract(closePoint, times(direction, spacing)),
+      ];
+      const ends: HelixEnd[] = [];
+      const excess: number[] = [];
+      let cursor = openPoint;
+      let feasible = true;
+
+      for (let index = 0; index < helices.length && feasible; index += 1) {
+        feasible = false;
+        for (let reach = pairWidth / 2; reach <= limit; reach += JUNCTION_SEARCH_STEP) {
+          const end = helixEnd(centre, index, reach);
+          const gap = distance(cursor, end.open);
+          if (gap < needed[index]) {
+            continue;
+          }
+
+          const fresh = [
+            ...run(cursor, end.open, waiting[index], centre),
+            end.open,
+            end.close,
+            add(end.open, times(end.direction, spacing)),
+            add(end.close, times(end.direction, spacing)),
+          ];
+          if (collides(fresh, placed.filter((point) => point !== cursor))) {
+            continue;
+          }
+
+          placed.push(...fresh);
+          ends.push(end);
+          excess.push(gap - needed[index]);
+          cursor = end.close;
+          feasible = true;
+          break;
+        }
+      }
+
+      if (!feasible) {
+        continue;
+      }
+
+      const lastGap = distance(cursor, closePoint);
+      const lastIndex = helices.length;
+      if (lastGap < needed[lastIndex]) {
+        continue;
+      }
+      const lastRun = run(cursor, closePoint, waiting[lastIndex], centre);
+      if (collides(lastRun, placed.filter((point) => point !== cursor && point !== closePoint))) {
+        continue;
+      }
+      excess.push(lastGap - needed[lastIndex]);
+
+      const worst = Math.max(...excess);
+      const total = excess.reduce((sum, value) => sum + value, 0);
+      if (!best || worst < best.worst - 1e-6 || (Math.abs(worst - best.worst) <= 1e-6 && total < best.total)) {
+        best = { centre, ends, worst, total };
+      }
     }
 
-    const placed = ends(rho);
+    let fit: { centre: RadialPoint; ends: HelixEnd[] };
+    if (best) {
+      fit = best;
+    } else {
+      // No clear arrangement found: fall back to one distance for every helix.
+      const gaps = (rho: number) => {
+        const centre = add(base, times(direction, rho));
+        const placed = helices.map((_, index) => helixEnd(centre, index, rho));
+        const values: number[] = [distance(openPoint, placed[0].open)];
+        for (let index = 1; index < placed.length; index += 1) {
+          values.push(distance(placed[index - 1].close, placed[index].open));
+        }
+        values.push(distance(placed[placed.length - 1].close, closePoint));
+        return values;
+      };
+      let rho = pairWidth / 2;
+      while (rho < pairWidth * 40 && gaps(rho).some((gap, index) => gap < needed[index])) {
+        rho += 1;
+      }
+      const centre = add(base, times(direction, rho));
+      fit = { centre, ends: helices.map((_, index) => helixEnd(centre, index, rho)) };
+    }
+
     let cursor = openPoint;
     let pending: number[] = [];
     let helixIndex = 0;
     const flush = (target: RadialPoint) => {
-      const outward = unit(subtract(middle(cursor, target), placed.centre), direction);
-      arcRun(cursor, target, pending.length, spacing, outward).forEach((point, index) => {
+      run(cursor, target, pending.length, fit.centre).forEach((point, index) => {
         points[pending[index]] = point;
       });
       pending = [];
@@ -363,7 +516,7 @@ function buildRadialLayoutOnce(
         return;
       }
 
-      const helix = placed.helices[helixIndex];
+      const helix = fit.ends[helixIndex];
       flush(helix.open);
       placeLoop(helices[helixIndex].open, helices[helixIndex].close, helix.open, helix.close, helix.direction);
       cursor = helix.close;
@@ -404,21 +557,49 @@ function buildRadialLayoutOnce(
       return;
     }
 
-    // Internal loop or bulge: the arm stays straight, the longer side bulges.
     if (helices.length === 1) {
       const inner = helices[0];
       const before = items.filter((item) => item.kind === "base" && item.index < inner.open) as Array<{ index: number }>;
       const after = items.filter((item) => item.kind === "base" && item.index > inner.close) as Array<{ index: number }>;
-      const reach = spacing * (1 + Math.min(before.length, after.length));
+      const shorter = Math.min(before.length, after.length);
+      const longer = Math.max(before.length, after.length);
+
+      // Bulge: the helix stays stacked and the extra bases bow out on their side.
+      if (shorter === 0) {
+        const innerOpen = add(openPoint, times(direction, spacing));
+        const innerClose = add(closePoint, times(direction, spacing));
+
+        arcRun(openPoint, innerOpen, before.length, spacing, times(across, -1)).forEach((point, index) => {
+          points[before[index].index] = point;
+        });
+        arcRun(innerClose, closePoint, after.length, spacing, across).forEach((point, index) => {
+          points[after[index].index] = point;
+        });
+        placeLoop(inner.open, inner.close, innerOpen, innerClose, direction);
+        return;
+      }
+
+      // Internal loop: one circle. Both pairs are parallel chords of it, so the
+      // arm stays straight and each strand is an arc of the circle.
+      const sideSteps = Math.min(longer + 1, (shorter + 1) * INTERNAL_LOOP_MAX_STRETCH);
+      const radius = solveInternalLoopRadius(pairWidth, spacing, sideSteps);
+      const reach = 2 * Math.sqrt(Math.max(radius * radius - (pairWidth / 2) ** 2, 0));
       const innerOpen = add(openPoint, times(direction, reach));
       const innerClose = add(closePoint, times(direction, reach));
+      const centre = add(middle(openPoint, closePoint), times(direction, reach / 2));
+      const strand = (from: RadialPoint, to: RadialPoint, bases: Array<{ index: number }>, outward: RadialPoint) => {
+        // A strand with more bases than the circle holds at normal spacing bows out past it.
+        const run =
+          bases.length + 1 > sideSteps + 1e-6
+            ? arcRun(from, to, bases.length, spacing, outward)
+            : circleRun(centre, from, to, bases.length, outward);
+        run.forEach((point, index) => {
+          points[bases[index].index] = point;
+        });
+      };
 
-      arcRun(openPoint, innerOpen, before.length, spacing, times(across, -1)).forEach((point, index) => {
-        points[before[index].index] = point;
-      });
-      arcRun(innerClose, closePoint, after.length, spacing, across).forEach((point, index) => {
-        points[after[index].index] = point;
-      });
+      strand(openPoint, innerOpen, before, times(across, -1));
+      strand(innerClose, closePoint, after, across);
       placeLoop(inner.open, inner.close, innerOpen, innerClose, direction);
       return;
     }
@@ -484,19 +665,41 @@ function buildRadialLayoutOnce(
   const guided = Boolean(guide?.exteriorHeading || guide?.exteriorStemAxis);
 
   if (guided) {
-    // Exterior strand as a polyline: every step follows the template's heading,
-    // helices stand on the strand along the template's axis.
+    // Exterior strand: every step follows the template's heading, helices stand
+    // on the strand along the template's axis. Where the heading changes between
+    // two unpaired bases the corner is rounded over a few steps.
     let previous: RadialPoint | null = null;
+    let course = 0;
     let heading = 0;
+    let previousWasBase = false;
+    let corner: number[] = [];
 
     exterior.forEach((item) => {
       const index = item.kind === "base" ? item.index : item.open;
-      heading = guide?.exteriorHeading?.(index) ?? heading;
+      const wanted = guide?.exteriorHeading?.(index) ?? course;
+
+      if (item.kind === "base" && previousWasBase) {
+        if (wanted !== course) {
+          const change = wrapDegrees(wanted - heading);
+          const steps = Math.max(
+            1,
+            Math.min(EXTERIOR_CORNER_MAX_STEPS, Math.ceil(Math.abs(change) / EXTERIOR_CORNER_STEP)),
+          );
+          corner = Array.from({ length: steps }, (_, step) => heading + (change * (step + 1)) / steps);
+        }
+        heading = corner.length > 0 ? (corner.shift() as number) : wanted;
+      } else {
+        corner = [];
+        heading = wanted;
+      }
+      course = wanted;
+
       const arrival: RadialPoint = previous ? add(previous, times(fromHeading(heading), spacing)) : { x: 0, y: 0 };
 
       if (item.kind === "base") {
         points[item.index] = arrival;
         previous = arrival;
+        previousWasBase = true;
         return;
       }
 
@@ -504,7 +707,9 @@ function buildRadialLayoutOnce(
       const closePoint = add(arrival, times(quarterTurn(axis), pairWidth));
       placeLoop(item.open, item.close, arrival, closePoint, axis);
       previous = closePoint;
-      heading = toHeading(quarterTurn(axis));
+      course = toHeading(quarterTurn(axis));
+      heading = course;
+      previousWasBase = false;
     });
   } else if (exteriorUnpaired <= EXTERIOR_RING_THRESHOLD) {
     // Short exterior: straight baseline with helices growing upward.
