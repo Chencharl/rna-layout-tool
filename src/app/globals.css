@@ -294,6 +294,8 @@ input[type="range"] {
 
 .app-shell {
   display: grid;
+  /* minmax(0, …) lets the top bar shrink instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
   min-height: 560px;

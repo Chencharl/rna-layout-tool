@@ -1,5 +1,11 @@
 import { parseSequenceWithModifications, type ParsedSequenceToken } from "./annotations";
-import { buildSprinzlGeometry, SPRINZL_SLOT_ORDER_INDEX } from "./geometry";
+import {
+  buildSprinzlGeometry,
+  roundLoopPoints,
+  SPRINZL_SLOT_ORDER_INDEX,
+  VARIABLE_ARM,
+  variableArmPair,
+} from "./geometry";
 import { parseDotBracketStructure } from "./structureLayout";
 import type { RnaNucleotide, RnaPairStatus, RnaRenderMode, RnaStem } from "./types";
 
@@ -143,40 +149,34 @@ const CANONICAL_PAIR_IDS: Array<[string, string]> = [
   ["e17", "e27"],
 ];
 
-function placeArc(
+const LOOP_SPACING = 40;
+const D_LOOP_SLOTS = ["14", "15", "16", "17", "17a", "17b", "18", "19", "20", "20a", "20b", "21"];
+const ANTICODON_LOOP_SLOTS = ["32", "33", "34", "35", "36", "37", "38"];
+const T_LOOP_SLOTS = ["54", "55", "56", "57", "58", "59", "60"];
+
+/**
+ * Hairpin loop as a circle through the last pair of its stem. Only occupied
+ * positions are placed, so a loop with fewer bases is a smaller circle rather
+ * than a circle with gaps.
+ */
+function placeRoundLoop(
   slots: Map<string, Slot>,
+  fromId: string,
+  toId: string,
   slotIds: string[],
-  center: { x: number; y: number },
-  radius: { x: number; y: number },
-  startDegrees: number,
-  endDegrees: number,
+  outward: { x: number; y: number },
 ) {
+  const from = slots.get(fromId);
+  const to = slots.get(toId);
   const occupiedIds = slotIds.filter((slotId) => slots.get(slotId)?.occupied);
 
-  occupiedIds.forEach((slotId, index) => {
-    const slot = slots.get(slotId);
-    if (!slot) {
-      return;
-    }
+  if (!from || !to || occupiedIds.length === 0) {
+    return;
+  }
 
-    const fraction = occupiedIds.length <= 1 ? 0 : index / (occupiedIds.length - 1);
-    const degrees = startDegrees + (endDegrees - startDegrees) * fraction;
-    const radians = (degrees * Math.PI) / 180;
-
-    slot.x = Math.round(center.x + Math.cos(radians) * radius.x);
-    slot.y = Math.round(center.y + Math.sin(radians) * radius.y);
+  roundLoopPoints(from, to, occupiedIds.length, LOOP_SPACING, outward).forEach((point, index) => {
+    setSlotPoint(slots, occupiedIds[index], point);
   });
-}
-
-function placeDynamicDLoop(slots: Map<string, Slot>) {
-  placeArc(
-    slots,
-    ["14", "15", "16", "17", "17a", "17b", "18", "19", "20", "20a", "20b", "21"],
-    { x: 270, y: 445 },
-    { x: 96, y: 80 },
-    -58,
-    -302,
-  );
 }
 
 function occupiedSlotIds(slots: Map<string, Slot>, slotIds: string[]) {
@@ -305,6 +305,29 @@ function placeVariableLoopArc(slots: Map<string, Slot>) {
   });
 }
 
+/** Occupied positions spread evenly on the straight segment between two anchors. */
+function placeLinker(
+  slots: Map<string, Slot>,
+  slotIds: string[],
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  const occupiedIds = occupiedSlotIds(slots, slotIds);
+
+  occupiedIds.forEach((slotId, index) => {
+    const fraction = (index + 1) / (occupiedIds.length + 1);
+    setSlotPoint(slots, slotId, {
+      x: from.x + (to.x - from.x) * fraction,
+      y: from.y + (to.y - from.y) * fraction,
+    });
+  });
+}
+
+/**
+ * Long (class II) variable arm: a straight helix with its pairs at right
+ * angles to the arm, a round loop at the end, and the linker bases 44-45 and
+ * 46-48 on straight runs from the anticodon stem and to the T stem.
+ */
 function placeClassIIVariableArm(slots: Map<string, Slot>) {
   const fivePrimeStem = occupiedSlotIds(slots, VARIABLE_STEM_5);
   const loop = occupiedSlotIds(slots, VARIABLE_E_LOOP);
@@ -315,57 +338,37 @@ function placeClassIIVariableArm(slots: Map<string, Slot>) {
     return;
   }
 
-  const stemStart = { x: 790, y: 548 };
-  const stemStep = { x: 40, y: 34 };
-  const pairOffset = { x: 80, y: -52 };
-
   fivePrimeStem.forEach((slotId, index) => {
-    setSlotPoint(slots, slotId, {
-      x: stemStart.x + stemStep.x * index,
-      y: stemStart.y + stemStep.y * index,
-    });
+    setSlotPoint(slots, slotId, variableArmPair(index).fivePrime);
   });
 
+  // The 3′ strand is listed from the far end of the arm back to the junction.
   threePrimeStem.forEach((slotId, index) => {
-    const reverseIndex = pairCount - 1 - index;
-    setSlotPoint(slots, slotId, {
-      x: stemStart.x + stemStep.x * reverseIndex + pairOffset.x,
-      y: stemStart.y + stemStep.y * reverseIndex + pairOffset.y,
-    });
+    setSlotPoint(slots, slotId, variableArmPair(threePrimeStem.length - 1 - index).threePrime);
   });
 
-  if (loop.length === 0) {
-    return;
+  const last = variableArmPair(pairCount - 1);
+  roundLoopPoints(last.fivePrime, last.threePrime, loop.length, LOOP_SPACING, VARIABLE_ARM.axis).forEach(
+    (point, index) => {
+      setSlotPoint(slots, loop[index], point);
+    },
+  );
+
+  const first = variableArmPair(0);
+  const anticodonEnd = slots.get("43");
+  const tStart = slots.get("49");
+  if (anticodonEnd) {
+    placeLinker(slots, VARIABLE_BRIDGE_5, anticodonEnd, first.fivePrime);
   }
-
-  const distalFivePrime = {
-    x: stemStart.x + stemStep.x * (pairCount - 1),
-    y: stemStart.y + stemStep.y * (pairCount - 1),
-  };
-  const loopTemplate = [
-    { x: 48, y: 42 },
-    { x: 86, y: 58 },
-    { x: 122, y: 50 },
-    { x: 145, y: 8 },
-    { x: 122, y: -30 },
-  ];
-
-  loop.forEach((slotId, index) => {
-    const templateIndex =
-      loop.length === 1
-        ? Math.floor(loopTemplate.length / 2)
-        : Math.round((index / (loop.length - 1)) * (loopTemplate.length - 1));
-    const offset = loopTemplate[templateIndex];
-
-    setSlotPoint(slots, slotId, {
-      x: distalFivePrime.x + offset.x,
-      y: distalFivePrime.y + offset.y,
-    });
-  });
+  if (tStart) {
+    placeLinker(slots, VARIABLE_BRIDGE_3, first.threePrime, tStart);
+  }
 }
 
 function compactOccupiedLoops(slots: Map<string, Slot>, variableMode: "none" | "classI" | "classII") {
-  placeDynamicDLoop(slots);
+  placeRoundLoop(slots, "13", "22", D_LOOP_SLOTS, { x: -1, y: 0 });
+  placeRoundLoop(slots, "31", "39", ANTICODON_LOOP_SLOTS, { x: 0, y: 1 });
+  placeRoundLoop(slots, "53", "61", T_LOOP_SLOTS, { x: 1, y: 0 });
 
   if (variableMode === "classII") {
     placeClassIIVariableArm(slots);

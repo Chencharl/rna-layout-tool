@@ -194,6 +194,45 @@ function getRadialLabelPosition(
   };
 }
 
+/**
+ * Puts a number on the side of a base that has the most room: sixteen
+ * directions are tried and the one farthest from every other base and pair
+ * line wins, so numbers sit outside helices and outside loops.
+ */
+function getClearLabelPosition(
+  point: { x: number; y: number },
+  obstacles: Array<{ x: number; y: number }>,
+  distance: number,
+) {
+  const near = obstacles.filter((other) => {
+    const gap = Math.hypot(other.x - point.x, other.y - point.y);
+    return gap > 0.01 && gap < distance * 4;
+  });
+  let best = { x: point.x + distance * 0.8, y: point.y - distance * 0.6 };
+  let bestClearance = -1;
+
+  for (let step = 0; step < 16; step += 1) {
+    // Start at the upper right, the usual place for a number.
+    const angle = -Math.PI / 4 + (step * Math.PI) / 8;
+    const candidate = {
+      x: point.x + Math.cos(angle) * distance,
+      y: point.y + Math.sin(angle) * distance,
+    };
+    const clearance = near.reduce(
+      (smallest, other) =>
+        Math.min(smallest, Math.hypot(other.x - candidate.x, other.y - candidate.y)),
+      distance * 2,
+    );
+
+    if (clearance > bestClearance + 0.5) {
+      best = candidate;
+      bestClearance = clearance;
+    }
+  }
+
+  return best;
+}
+
 function getStemStroke(pairStatus?: string) {
   if (pairStatus === "wobble") {
     return "#0f766e";
@@ -386,6 +425,38 @@ export function RNACanvas({
         segment.to.sequenceIndex === segment.from.sequenceIndex + 1
       );
     });
+  // 5S text figures: numbers keep clear of the bases, the pair lines and each other.
+  const numberObstacles: Array<{ x: number; y: number }> = [];
+  const numberSpots = new Map<number, { x: number; y: number }>();
+  if (isFiveSRrna && !isBubble) {
+    const visibleByPos = new Map(
+      canvasNucleotides
+        .filter((nucleotide) => nucleotide.status !== "missing")
+        .map((nucleotide) => [nucleotide.pos, nucleotide]),
+    );
+    visibleByPos.forEach((nucleotide) => numberObstacles.push({ x: nucleotide.x, y: nucleotide.y }));
+    project.stems.forEach((stem) => {
+      const from = visibleByPos.get(stem.from);
+      const to = visibleByPos.get(stem.to);
+      if (!from || !to) {
+        return;
+      }
+      [0.25, 0.5, 0.75].forEach((share) => {
+        numberObstacles.push({
+          x: from.x + (to.x - from.x) * share,
+          y: from.y + (to.y - from.y) * share,
+        });
+      });
+    });
+    // Placed in 5'→3' order; each number then counts as taken space for the next ones.
+    [...visibleByPos.values()]
+      .sort((left, right) => left.pos - right.pos)
+      .forEach((nucleotide) => {
+        const spot = getClearLabelPosition(nucleotide, numberObstacles, 19);
+        numberSpots.set(nucleotide.pos, spot);
+        numberObstacles.push(spot);
+      });
+  }
   const canvasCenter = {
     x: project.settings.canvasWidth / 2,
     y: project.settings.canvasHeight / 2,
@@ -885,10 +956,9 @@ export function RNACanvas({
 
                   const numberPosition = isConventionalTRna
                     ? getRadialLabelPosition(nucleotide, canvasCenter, tRnaNodeRadius + 9)
-                    : {
-                        x: nucleotide.x + (isFiveSRrna ? 20 : 22),
-                        y: nucleotide.y - (isFiveSRrna ? 14 : 18),
-                      };
+                    : isFiveSRrna
+                      ? (numberSpots.get(nucleotide.pos) ?? { x: nucleotide.x + 20, y: nucleotide.y - 14 })
+                      : { x: nucleotide.x + 22, y: nucleotide.y - 18 };
 
                   return (
                     <text
