@@ -11,7 +11,7 @@ reference sequence + fixed structure template + annotation table -> publication-
 ## Current Capabilities
 
 - Draws tRNA cloverleaf figures using stable Sprinzl-style template slots. The D, anticodon and T loops are circles sized to the number of bases they hold; a long variable arm is a straight helix with a round loop.
-- Draws 5S rRNA with a fixed literature-style secondary-structure template.
+- Draws human 5S and 5.8S rRNA on the base positions of their published secondary-structure diagrams.
 - Displays nucleotides as editable SVG text for publication output.
 - Draws base-pairing lines from template-defined pairs or user-provided dot-bracket input.
 - Recognizes lab modification codes and symbols from `symblol_notebook/symbol_mapping.csv`.
@@ -29,7 +29,21 @@ reference sequence + fixed structure template + annotation table -> publication-
 - `miRNA Hairpin`
 - `Free canvas`
 
-The old artificial `rRNA Compact Fold` behavior has been replaced. rRNA rendering now uses a fixed 5S rRNA coordinate template and does not generate spiral, circular, force-directed, or random folds.
+The old artificial `rRNA Compact Fold` behavior has been replaced. The rRNA presets use fixed coordinate templates taken from published diagrams and do not generate spiral, circular, force-directed, or random folds.
+
+## Where Each Figure Comes From
+
+Every preset figure is checked against a published secondary-structure diagram of the same molecule. The published diagrams are kept in `docs/reference/` as RNAcentral serves them, so each figure can be compared with its source; only the opening `<svg>` tag of each file was replaced, to frame the drawing and give it a white background.
+
+| Figure | Published diagram | What the tool takes from it |
+| --- | --- | --- |
+| Human 5S rRNA | RNAcentral [URS000002B0D5](https://rnacentral.org/rna/URS000002B0D5/9606), drawn by R2DT from the Comparative RNA Web Site (CRW) template `d.5.e.B.taurus` | Pairing and the position of every base |
+| Human 5.8S rRNA | RNAcentral [URS00006CE1FB](https://rnacentral.org/rna/URS00006CE1FB/9606), drawn by R2DT from the RiboVision template `HS_LSU_3D` | Pairing and the position of every base |
+| tRNA cloverleaf (example: yeast tRNA-Phe) | RNAcentral [URS000011107D](https://rnacentral.org/rna/URS000011107D/4932), drawn by R2DT from the GtRNAdb template `E_Phe` | Pairing and the arrangement of the arms; base positions are the tool's own Sprinzl slots |
+
+For the two rRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position.
+
+Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)). RNAcentral releases its data under CC0.
 
 ## tRNA Notes
 
@@ -52,16 +66,17 @@ position | base | x | y | paired_with | region | optional label
 
 The first implementation targets 120 nt 5S rRNA. If the input sequence length is not 120, the app shows a warning and keeps the fixed template visible instead of drawing a broken partial structure.
 
-The 5S pairing is taken from a published reference and is not predicted by the tool:
+The 5S figure is the published diagram of human 5S rRNA, restyled:
 
-- Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1, the human entry in the Rfam RF00001 seed alignment).
-- Structure: the Rfam RF00001 consensus secondary structure (published structure, PMID 11283358) projected onto that sequence. It has 34 base pairs, 30 Watson-Crick and 4 G·U on the human sequence, with helix I pairing 1-9 with 110-118.
+- Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1; RNAcentral URS000002B0D5).
+- Structure: the secondary structure RNAcentral publishes for that sequence, drawn by R2DT from the CRW comparative model. It has 35 base pairs, 30 Watson-Crick and 5 G·U on the human sequence, with helix I pairing 1-9 with 110-118.
+- Base positions: taken from the same diagram. Helix I stands upright at the top with both ends pointing up, the 5′ strand on the right. The helix II/III arm runs to the right and the helix IV/V arm runs straight down, in line with helix I. Loop C at the end of the right arm is round. The internal loops B and E are drawn as in the diagram, not as circles: the two helices each loop joins stay in one line, and loop E is clearly longer than it is wide.
 
-The figure follows the lab's reference drawing. Helix I stands upright at the top with both ends pointing up, the 5′ strand on the right. The helix II/III arm leaves the junction to the right and stays horizontal; the helix IV/V arm continues straight down, in line with helix I. Hairpin loops are circles through the last pair of their helix. Internal loops are not drawn as circles: the shorter strand continues the helix as a ladder and the longer strand bows out beside it, so each arm reads as one straight stack, as in the reference drawing.
+Nothing here is predicted or arranged by the tool.
 
-| Publication | Bubble |
-| --- | --- |
-| ![Human 5S rRNA, Publication theme](docs/rrna-5s-publication.svg) | ![Human 5S rRNA, Bubble theme](docs/rrna-5s-bubble.svg) |
+| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| --- | --- | --- |
+| ![Published secondary-structure diagram of human 5S rRNA](docs/reference/rnacentral-URS000002B0D5-human-5S.svg) | ![Human 5S rRNA, Publication theme](docs/rrna-5s-publication.svg) | ![Human 5S rRNA, Bubble theme](docs/rrna-5s-bubble.svg) |
 
 Sequences from other species are drawn on the same pairing; pairs that are not Watson-Crick or G·U for the pasted sequence are marked.
 
@@ -75,11 +90,13 @@ Positions 1-40 and 136-153 are unpaired in a standalone 5.8S figure. In the ribo
 
 Input is aligned to the 153-nt reference by sequence identity, so extra bases at either end do not shift the template. The mature 157-nt human 5.8S maps with one extra 5′ base and three extra 3′ bases (CUU), drawn unpaired. When the input does not resemble the reference, the 3′ ends are aligned instead.
 
-The figure follows the lab's reference drawing. The 5′ strand runs straight down from the top left, bends down and to the right, then rises into helix B. Helix B stands upright; the junction above it carries the small hairpin on the left and the long-loop hairpin on the upper right. The strand continues down and to the right past a second small hairpin to the GC-rich hairpin, which leans up and to the right, and the 3′ strand runs off to the right. A 5′ extension lengthens the vertical strand upward.
+Base positions come from the same published diagram. The 5′ strand runs down from the top left, bends down and to the right, then rises into helix B. Helix B stands upright; the junction above it carries the small hairpin on the left and the long-loop hairpin on the upper right. The strand continues down and to the right past a second small hairpin to the GC-rich hairpin, which leans up and to the right, and the 3′ strand runs off to the right.
 
-| Publication | Bubble |
-| --- | --- |
-| ![Human 5.8S rRNA, Publication theme](docs/rrna-5_8s-publication.svg) | ![Human 5.8S rRNA, Bubble theme](docs/rrna-5_8s-bubble.svg) |
+Two things differ from the published diagram, both at the ends. Its template starts at position 3 and squeezes positions 1 and 2 onto that spot; here they continue the line of the 5′ strand. Extra bases beyond either end (the mature form, a 5′-extended form) continue the strand they extend, one step apart.
+
+| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| --- | --- | --- |
+| ![Published secondary-structure diagram of human 5.8S rRNA](docs/reference/rnacentral-URS00006CE1FB-human-5_8S.svg) | ![Human 5.8S rRNA, Publication theme](docs/rrna-5_8s-publication.svg) | ![Human 5.8S rRNA, Bubble theme](docs/rrna-5_8s-bubble.svg) |
 
 ## Modification Input
 
@@ -118,11 +135,13 @@ The figure above is an unedited `Export SVG` of yeast tRNA-Phe (a public referen
 G C G G A U U U A m2G C U C A G D D G G G A G A G C m22G C C A G A Cm U Gm A A yW A psi m5C U G G A G m7G U C m5C U G U G m5U psi C G m1A U C C A C A G A A U U C G C A C C A
 ```
 
+The cloverleaf follows the published diagram of the same tRNA (RNAcentral URS000011107D, GtRNAdb template; `docs/reference/rnacentral-URS000011107D-yeast-tRNA-Phe.svg`): the same 21 base pairs, acceptor arm up, D arm left, anticodon arm down, T arm right, round loops, and the variable loop between the anticodon and T arms. The tool draws the four arms at right angles, as in the classic cloverleaf, where the published diagram tilts the anticodon and T arms slightly.
+
 In the Bubble theme, unpaired bases that would overlap are nudged apart for display only; stored coordinates and paired bases keep their template positions.
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets generate their coordinates from the template's pairing and a small set of layout directions taken from the lab's reference drawings (which way each strand and helix runs). Stacked pairs are ladders, hairpin loops are circles, and the unpaired strands are drawn as lines with rounded corners. Internal loops are stacked ladders with a side bulge in the 5S figure and circles in the 5.8S figure. The text themes use tighter spacing; the Bubble theme uses the same arrangement with room for one circle per base. Entering or leaving Bubble on an rRNA preset rebuilds the scaffold, so manual drags made in the other arrangement are not carried across.
+The 5S and 5.8S presets are the same published drawings in every theme. The text themes draw them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on an rRNA preset redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
@@ -148,7 +167,7 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the fixed 5S rRNA template, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the Bubble arrangement of the 5S and 5.8S presets (no overlaps, pairing unchanged).
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S and 5.8S presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the 5S, 5.8S and tRNA-Phe pairings are checked against the published structures.
 
 ## Export Figures
 
@@ -172,6 +191,8 @@ The included `vercel.json` pins the framework to Next.js.
 src/app/          Next.js app entry and global styles
 src/components/   Toolbar, inspector, and SVG canvas
 src/lib/          RNA data model, templates, parsers, layout, export helpers
+docs/             Exported example figures
+docs/reference/   Published diagrams the figures are checked against
 scripts/          Layout and renderer regression tests
 symblol_notebook/ Lab modification mapping CSV files
 ```

@@ -1,5 +1,6 @@
 import { getRenderableBase } from "./annotations";
-import { buildRadialLayout, type RadialGuide } from "./radialLayout";
+import { DIAGRAM_TEXT_SPACING, placeOnCanvas, scaleDiagram } from "./publishedDiagram";
+import { RRNA_5S_PUBLISHED_COORDINATES } from "./rrna5sDiagram";
 import type { RnaNucleotide, RnaPairStatus, RnaStem } from "./types";
 
 export type Rrna5STemplateRow = {
@@ -38,23 +39,21 @@ const RRNA_5S_LENGTH = 120;
 /**
  * Reference used for the fixed 5S template.
  *
- * Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1, the human entry
- * in the Rfam RF00001 seed alignment; the seed covers 1-119 and position 120 is
- * the next U of the mature 3' end).
- * Structure: Rfam RF00001 consensus secondary structure (published structure,
- * PMID 11283358) projected onto that sequence. 34 base pairs: 30 Watson-Crick
- * and 4 G-U on the human sequence. Position 120 is unpaired.
+ * Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1; RNAcentral
+ * URS000002B0D5).
+ * Structure and drawing: the secondary-structure diagram RNAcentral publishes
+ * for that sequence, drawn by R2DT from the Comparative RNA Web Site (CRW) 5S
+ * template d.5.e.B.taurus. 35 base pairs: 30 Watson-Crick and 5 G-U on the
+ * human sequence. Positions 119-120 are unpaired.
  *
- * The pairing is taken from the reference, never predicted here.
+ * Both the pairing and the position of every base are taken from that
+ * diagram (rrna5sDiagram.ts). Nothing is predicted or arranged here.
  */
 export const RRNA_5S_REFERENCE_SEQUENCE =
   "GUCUACGGCCAUACCACCCUGAACGCGCCCGAUCUCGUCUGAUCUCGGAAGCUAAGCAGGGUCGGGCCUGGUUAGUACUUGGAUGGGAGACCGCCUGGGAAUACCGGGUGCUGUAGGCUU";
 export const RRNA_5S_REFERENCE_STRUCTURE =
-  "(((((((((....((.(((((...((..((((((......))..))))..))....)))))..))(((.((....(.((.....((....)).....)).)..)).))))))))))))..";
+  "(((((((((....((((((((.....((((((............))))..))....)))))).)).(((((......((.((.(((....))))).)).....))))).)))))))))..";
 
-// Spacing for the text themes; the Bubble theme re-arranges from the same pairs.
-const TEMPLATE_SPACING = 24;
-const TEMPLATE_PAIR_WIDTH = 54;
 const TEMPLATE_CANVAS = { width: 1280, height: 980 };
 
 function shouldShowPositionLabel(position: number) {
@@ -165,84 +164,50 @@ function classifyRegions(partner: Array<number | null>): Array<Rrna5STemplateRow
 }
 
 /**
- * Arrangement of the 5S figure, following the lab's reference drawing:
- * helix I stands at the top with both ends pointing up (5′ strand on the
- * right), the helix II/III arm leaves the junction to the right, and the
- * helix IV/V arm continues straight down, coaxial with helix I. Internal
- * loops are not drawn as circles here.
+ * Template rows at a given spacing. The published drawing is scaled so that
+ * neighbouring bases are `spacing` apart and centred on the canvas.
  */
-function buildLayoutGuide(partner: Array<number | null>): RadialGuide {
-  // The junction is closed by the innermost pair of the terminal helix.
-  let junctionOpen = 0;
-  while (
-    partner[junctionOpen] !== null &&
-    partner[junctionOpen + 1] === (partner[junctionOpen] as number) - 1 &&
-    junctionOpen + 1 < (partner[junctionOpen] as number) - 1
-  ) {
-    junctionOpen += 1;
-  }
-
-  return {
-    // Internal loops stay stacked ladders with a side bulge, as in the lab's drawing.
-    loopStyle: "stacked",
-    exteriorStemAxis: (openIndex) => (openIndex === 0 ? 90 : undefined),
-    junctionExits: (closingOpenIndex) => (closingOpenIndex === junctionOpen ? [90, 180] : undefined),
-  };
-}
-
-export const RRNA_5S_LAYOUT_GUIDE: RadialGuide = buildLayoutGuide(
-  parseReferencePairs(RRNA_5S_REFERENCE_STRUCTURE),
-);
-
-function buildTemplateRows(): Rrna5STemplateRow[] {
+function buildTemplateRows(spacing: number): {
+  rows: Rrna5STemplateRow[];
+  canvasWidth: number;
+  canvasHeight: number;
+} {
   if (
     RRNA_5S_REFERENCE_SEQUENCE.length !== RRNA_5S_LENGTH ||
-    RRNA_5S_REFERENCE_STRUCTURE.length !== RRNA_5S_LENGTH
+    RRNA_5S_REFERENCE_STRUCTURE.length !== RRNA_5S_LENGTH ||
+    RRNA_5S_PUBLISHED_COORDINATES.length !== RRNA_5S_LENGTH
   ) {
-    throw new Error("5S rRNA reference sequence and structure must both be 120 positions long.");
+    throw new Error("5S rRNA reference sequence, structure and diagram must all cover 120 positions.");
   }
 
   const partner = parseReferencePairs(RRNA_5S_REFERENCE_STRUCTURE);
   const regions = classifyRegions(partner);
-  const nodes = Array.from({ length: RRNA_5S_LENGTH }, (_, index) => ({
-    pos: index + 1,
-    base: RRNA_5S_REFERENCE_SEQUENCE[index],
-    x: 0,
-    y: 0,
-  }));
-  const stems = partner.flatMap((mate, index) =>
-    mate !== null && mate > index ? [{ from: index + 1, to: mate + 1 }] : [],
-  );
-  const layout = buildRadialLayout(nodes, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH, RRNA_5S_LAYOUT_GUIDE);
+  const placed = placeOnCanvas(scaleDiagram(RRNA_5S_PUBLISHED_COORDINATES, spacing), TEMPLATE_CANVAS);
 
-  if (!layout) {
-    throw new Error("5S rRNA template could not be laid out from the reference structure.");
-  }
+  return {
+    rows: placed.points.map((point, index) => {
+      const mate = partner[index];
+      const position = index + 1;
 
-  const offsetX = (TEMPLATE_CANVAS.width - layout.width) / 2;
-  const offsetY = (TEMPLATE_CANVAS.height - layout.height) / 2;
-
-  return nodes.map((node, index) => {
-    const point = layout.positions.get(node.pos);
-    const mate = partner[index];
-
-    if (!point) {
-      throw new Error(`5S rRNA template is missing position ${node.pos}.`);
-    }
-
-    return {
-      position: node.pos,
-      base: node.base as Rrna5STemplateRow["base"],
-      x: Math.round(point.x + offsetX),
-      y: Math.round(point.y + offsetY),
-      paired_with: mate === null ? null : mate + 1,
-      region: regions[index],
-      label: shouldShowPositionLabel(node.pos) ? String(node.pos) : undefined,
-    };
-  });
+      return {
+        position,
+        base: RRNA_5S_REFERENCE_SEQUENCE[index] as Rrna5STemplateRow["base"],
+        x: point.x,
+        y: point.y,
+        paired_with: mate === null ? null : mate + 1,
+        region: regions[index],
+        label: shouldShowPositionLabel(position) ? String(position) : undefined,
+      };
+    }),
+    canvasWidth: placed.width,
+    canvasHeight: placed.height,
+  };
 }
 
-export const RRNA_5S_TEMPLATE_ROWS: Rrna5STemplateRow[] = buildTemplateRows();
+const TEXT_TEMPLATE = buildTemplateRows(DIAGRAM_TEXT_SPACING);
+
+/** Rows for the text themes. */
+export const RRNA_5S_TEMPLATE_ROWS: Rrna5STemplateRow[] = TEXT_TEMPLATE.rows;
 
 function getPairStatus(left: string, right: string): RnaPairStatus {
   const pair = `${left.toUpperCase()}-${right.toUpperCase()}`;
@@ -258,14 +223,21 @@ function getPairStatus(left: string, right: string): RnaPairStatus {
   return "custom";
 }
 
-export function buildRrna5SLayout(sequence: string[]) {
+/**
+ * Nucleotides and stems for a 5S sequence. `spacing` is the distance between
+ * neighbouring bases; the Bubble theme asks for a larger one. The figure is
+ * the same drawing at either size.
+ */
+export function buildRrna5SLayout(sequence: string[], spacing: number = DIAGRAM_TEXT_SPACING) {
+  const template = spacing === DIAGRAM_TEXT_SPACING ? TEXT_TEMPLATE : buildTemplateRows(spacing);
+  const rows = template.rows;
   const isLengthMatched = sequence.length === RRNA_5S_LENGTH;
   const warnings = isLengthMatched
     ? []
     : [
         `5S rRNA template expects ${RRNA_5S_LENGTH} positions, but the sequence has ${sequence.length}. Showing the fixed template without partial sequence mapping.`,
       ];
-  const nucleotides: RnaNucleotide[] = RRNA_5S_TEMPLATE_ROWS.map((row) => {
+  const nucleotides: RnaNucleotide[] = rows.map((row) => {
     const token = isLengthMatched ? sequence[row.position - 1] : row.base;
 
     return {
@@ -282,7 +254,7 @@ export function buildRrna5SLayout(sequence: string[]) {
     };
   });
   const nucleotideByPos = new Map(nucleotides.map((nucleotide) => [nucleotide.pos, nucleotide]));
-  const stems: RnaStem[] = RRNA_5S_TEMPLATE_ROWS.flatMap((row) => {
+  const stems: RnaStem[] = rows.flatMap((row) => {
     if (!row.paired_with || row.position > row.paired_with) {
       return [];
     }
@@ -307,5 +279,7 @@ export function buildRrna5SLayout(sequence: string[]) {
     nucleotides,
     stems,
     warnings,
+    recommendedCanvasWidth: template.canvasWidth,
+    recommendedCanvasHeight: template.canvasHeight,
   };
 }

@@ -2,9 +2,9 @@ import {
   filterCurrentAnnotations,
 } from "./biology";
 import { getRenderableBase } from "./annotations";
-import { buildRrna5SLayout, RRNA_5S_LAYOUT_GUIDE, RRNA_5S_TEMPLATE_ROWS } from "./rrna5s";
+import { DIAGRAM_BUBBLE_SPACING } from "./publishedDiagram";
+import { buildRrna5SLayout, RRNA_5S_TEMPLATE_ROWS } from "./rrna5s";
 import { buildRrna5_8sLayout, RRNA_5_8S_CANONICAL_LENGTH } from "./rrna5_8s";
-import { arrangeNucleotidesRadially, type RadialGuide } from "./radialLayout";
 import { buildSprinzlTRnaLayout } from "./sprinzl";
 import type { RnaNucleotide, RnaProject, RnaStem, RnaTemplate } from "./types";
 
@@ -410,30 +410,23 @@ function preservePositionLabels(
 }
 
 /**
- * rRNA templates carry coordinates tuned for plain text. In the Bubble theme the
- * same template pairs are re-arranged as ladders and circular loops so that one
- * circle per base fits without overlaps.
+ * Spacing an rRNA preset is drawn at. The figure is the published drawing in
+ * every theme; the Bubble theme only draws it larger, so that one circle per
+ * base fits. `undefined` means the preset's own text spacing.
  */
-function arrangeRrnaForTheme<T extends RnaNucleotide>(
-  nucleotides: T[],
-  stems: RnaStem[],
+function rrnaSpacingForTheme(settings: RnaProject["settings"]): number | undefined {
+  return settings.theme === "bubble" ? DIAGRAM_BUBBLE_SPACING : undefined;
+}
+
+/** Canvas grown, never shrunk, to hold an rRNA figure. */
+function fitCanvasToRrna(
   settings: RnaProject["settings"],
-  guide: RadialGuide,
-): { nucleotides: T[]; settings: RnaProject["settings"] } {
-  if (settings.theme !== "bubble") {
-    return { nucleotides, settings };
-  }
-
-  const arranged = arrangeNucleotidesRadially(
-    nucleotides,
-    stems,
-    { width: settings.canvasWidth, height: settings.canvasHeight },
-    guide,
-  );
-
+  layout: { recommendedCanvasWidth: number; recommendedCanvasHeight: number },
+): RnaProject["settings"] {
   return {
-    nucleotides: arranged.nucleotides,
-    settings: { ...settings, canvasWidth: arranged.canvasWidth, canvasHeight: arranged.canvasHeight },
+    ...settings,
+    canvasWidth: Math.max(settings.canvasWidth, layout.recommendedCanvasWidth),
+    canvasHeight: Math.max(settings.canvasHeight, layout.recommendedCanvasHeight),
   };
 }
 
@@ -467,46 +460,40 @@ export function remapProjectToTemplate(
   }
 
   if (template.id === "rrna_5s_secondary_structure") {
-    const layout = buildRrna5SLayout(project.sequence);
+    const layout = buildRrna5SLayout(project.sequence, rrnaSpacingForTheme(project.settings));
     const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, layout.nucleotides);
-    const arranged = arrangeRrnaForTheme(layout.nucleotides, layout.stems, project.settings, RRNA_5S_LAYOUT_GUIDE);
 
     return {
       ...project,
       moleculeType: "rRNA",
       numberingMode: template.numberingMode ?? project.numberingMode,
       templateId: template.id,
-      nucleotides: arranged.nucleotides,
+      nucleotides: layout.nucleotides,
       stems: layout.stems,
       labels: preservedLabels,
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5s_template",
       unassignedExtraBases: [],
-      settings: arranged.settings,
+      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 
   if (template.id === "rrna_5_8s_secondary_structure") {
-    const layout = buildRrna5_8sLayout(project.sequence);
+    const layout = buildRrna5_8sLayout(project.sequence, rrnaSpacingForTheme(project.settings));
     const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, layout.nucleotides);
-    const arranged = arrangeRrnaForTheme(layout.nucleotides, layout.stems, {
-      ...project.settings,
-      canvasHeight: Math.max(project.settings.canvasHeight, layout.recommendedCanvasHeight),
-      canvasWidth: Math.max(project.settings.canvasWidth, layout.recommendedCanvasWidth),
-    }, layout.guide);
 
     return {
       ...project,
       moleculeType: "rRNA",
       numberingMode: template.numberingMode ?? project.numberingMode,
       templateId: template.id,
-      nucleotides: arranged.nucleotides,
+      nucleotides: layout.nucleotides,
       stems: layout.stems,
       labels: preservedLabels,
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5_8s_template",
       unassignedExtraBases: [],
-      settings: arranged.settings,
+      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 
@@ -573,7 +560,7 @@ export function syncProjectToSequence(
   }
 
   if (template.id === "rrna_5s_secondary_structure") {
-    const layout = buildRrna5SLayout(nextSequence);
+    const layout = buildRrna5SLayout(nextSequence, rrnaSpacingForTheme(project.settings));
     // Template tick labels follow the template alignment, so manual labels are only
     // carried over when the previous layout had the same template and length.
     const previousNodes =
@@ -582,23 +569,22 @@ export function syncProjectToSequence(
         : [];
     const labeledNodes = preservePositionLabels(layout.nucleotides, previousNodes);
     const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, labeledNodes);
-    const arranged = arrangeRrnaForTheme(labeledNodes, layout.stems, project.settings, RRNA_5S_LAYOUT_GUIDE);
 
     return {
       ...project,
       sequence: nextSequence,
-      nucleotides: arranged.nucleotides,
+      nucleotides: labeledNodes,
       stems: layout.stems,
       labels: preservedLabels,
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5s_template",
       unassignedExtraBases: [],
-      settings: arranged.settings,
+      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 
   if (template.id === "rrna_5_8s_secondary_structure") {
-    const layout = buildRrna5_8sLayout(nextSequence);
+    const layout = buildRrna5_8sLayout(nextSequence, rrnaSpacingForTheme(project.settings));
     // Template tick labels follow the template alignment, so manual labels are only
     // carried over when the previous layout had the same template and length.
     const previousNodes =
@@ -607,22 +593,17 @@ export function syncProjectToSequence(
         : [];
     const labeledNodes = preservePositionLabels(layout.nucleotides, previousNodes);
     const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, labeledNodes);
-    const arranged = arrangeRrnaForTheme(labeledNodes, layout.stems, {
-      ...project.settings,
-      canvasHeight: Math.max(project.settings.canvasHeight, layout.recommendedCanvasHeight),
-      canvasWidth: Math.max(project.settings.canvasWidth, layout.recommendedCanvasWidth),
-    }, layout.guide);
 
     return {
       ...project,
       sequence: nextSequence,
-      nucleotides: arranged.nucleotides,
+      nucleotides: labeledNodes,
       stems: layout.stems,
       labels: preservedLabels,
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5_8s_template",
       unassignedExtraBases: [],
-      settings: arranged.settings,
+      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 

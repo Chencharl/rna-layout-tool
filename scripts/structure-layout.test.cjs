@@ -24,7 +24,9 @@ execFileSync(
     "src/lib/defaultProject.ts",
     "src/lib/validation.ts",
     "src/lib/bubbleStyle.ts",
-    "src/lib/radialLayout.ts",
+    "src/lib/publishedDiagram.ts",
+    "src/lib/rrna5sDiagram.ts",
+    "src/lib/rrna5_8sDiagram.ts",
     "src/lib/rrna5_8s.ts",
     "src/lib/projectTitle.ts",
     "src/lib/modificationDictionary.ts",
@@ -172,7 +174,7 @@ assert.deepEqual(
     [2, 117],
     [3, 116],
   ],
-  "5S rRNA helix I pairs 1-9 with 110-118, as in the Rfam RF00001 reference",
+  "5S rRNA helix I pairs 1-9 with 110-118, as in the published diagram",
 );
 
 // The 5S template pairing comes from a published reference, not from a guess.
@@ -188,13 +190,19 @@ assert.deepEqual(
   "5S template placeholder bases are the human reference sequence",
 );
 const rrna5sReferenceLayout = buildRrna5SLayout(RRNA_5S_REFERENCE_SEQUENCE.split(""));
-assert.equal(rrna5sReferenceLayout.stems.length, 34, "5S reference structure has 34 base pairs");
+assert.equal(
+  RRNA_5S_REFERENCE_STRUCTURE,
+  // Secondary structure RNAcentral publishes for URS000002B0D5 (R2DT, CRW template d.5.e.B.taurus).
+  "(((((((((....((((((((.....((((((............))))..))....)))))).)).(((((......((.((.(((....))))).)).....))))).)))))))))..",
+  "5S pairing is the published structure of the human sequence",
+);
+assert.equal(rrna5sReferenceLayout.stems.length, 35, "5S reference structure has 35 base pairs");
 assert.deepEqual(
   rrna5sReferenceLayout.stems.reduce((counts, stem) => {
     counts[stem.pairStatus] = (counts[stem.pairStatus] ?? 0) + 1;
     return counts;
   }, {}),
-  { normal: 30, wobble: 4 },
+  { normal: 30, wobble: 5 },
   "every 5S reference pair is Watson-Crick or G-U on the human sequence",
 );
 RRNA_5S_TEMPLATE_ROWS.forEach((row) => {
@@ -1012,14 +1020,15 @@ assert.equal(crowded[1].x, 104, "input coordinates are not mutated");
 assert.ok(BUBBLE_GAP > 0, "bubbles keep a visible gap");
 
 
-// --- Bubble theme on fixed rRNA templates: structure-driven arrangement -----
+// --- Bubble theme on rRNA presets: the published drawing, drawn larger -------
 const { buildRrna5_8sLayout } = require(path.join(outDir, "rrna5_8s.js"));
 const {
-  RADIAL_PAIR_WIDTH,
-  RADIAL_SPACING,
-  arrangeNucleotidesRadially,
-  buildRadialLayout,
-} = require(path.join(outDir, "radialLayout.js"));
+  DIAGRAM_BUBBLE_SPACING,
+  DIAGRAM_TEXT_SPACING,
+  diagramStep,
+} = require(path.join(outDir, "publishedDiagram.js"));
+const { RRNA_5S_PUBLISHED_COORDINATES } = require(path.join(outDir, "rrna5sDiagram.js"));
+const { RRNA_5_8S_PUBLISHED_COORDINATES } = require(path.join(outDir, "rrna5_8sDiagram.js"));
 
 // Public reference sequences (human 5S, 120 nt; human 5.8S, 157 nt).
 const human5S = "GUCUACGGCCAUACCACCCUGAACGCGCCCGAUCUCGUCUGAUCUCGGAAGCUAAGCAGGGUCGGGCCUGGUUAGUACUUGGAUGGGAGACCGCCUGGGAAUACCGGGUGCUGUAGGCUU";
@@ -1027,51 +1036,40 @@ const human5_8S = "CGACUCUUAGCGGUGGAUCACUCGGCUCGUGCGUCGAUGAAGAACGCAGCUAGCUGCGAGA
 assert.equal(human5S.length, 120, "human 5S reference is 120 nt");
 
 [
-  ["5S", buildRrna5SLayout(human5S.split(""))],
-  ["5.8S", buildRrna5_8sLayout(human5_8S.split(""))],
+  ["5S", buildRrna5SLayout(human5S.split(""), DIAGRAM_BUBBLE_SPACING)],
+  ["5.8S", buildRrna5_8sLayout(human5_8S.split(""), DIAGRAM_BUBBLE_SPACING)],
 ].forEach(([name, layout]) => {
-  const arranged = arrangeNucleotidesRadially(layout.nucleotides, layout.stems, { width: 1280, height: 980 });
-  const nodes = arranged.nucleotides;
-  assert.equal(nodes.length, layout.nucleotides.length, `${name}: every nucleotide is arranged`);
-
+  const nodes = layout.nucleotides;
   const radius = getBubbleRadius(nodes, layout.stems);
-  assert.ok(radius >= 12, `${name}: arrangement leaves room for readable bubbles (radius ${radius})`);
-  for (let left = 0; left < nodes.length; left += 1) {
-    assert.ok(Number.isFinite(nodes[left].x) && Number.isFinite(nodes[left].y), `${name}: finite coordinates`);
-    assert.ok(nodes[left].x >= 0 && nodes[left].x <= arranged.canvasWidth, `${name}: x inside canvas`);
-    assert.ok(nodes[left].y >= 0 && nodes[left].y <= arranged.canvasHeight, `${name}: y inside canvas`);
-    for (let right = left + 1; right < nodes.length; right += 1) {
-      const distance = Math.hypot(nodes[left].x - nodes[right].x, nodes[left].y - nodes[right].y);
-      assert.ok(distance >= radius * 2, `${name}: bubbles ${nodes[left].pos} and ${nodes[right].pos} overlap`);
+  assert.ok(radius >= 12, `${name}: the Bubble size leaves room for readable bubbles (radius ${radius})`);
+  nodes.forEach((node) => {
+    assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y), `${name}: finite coordinates`);
+    assert.ok(node.x >= radius && node.x <= layout.recommendedCanvasWidth - radius, `${name}: x inside canvas`);
+    assert.ok(node.y >= radius && node.y <= layout.recommendedCanvasHeight - radius, `${name}: y inside canvas`);
+  });
+
+  // Paired bases are drawn where the template puts them and must not touch.
+  const paired = new Set(layout.stems.flatMap((stem) => [stem.from, stem.to]));
+  const fixed = nodes.filter((node) => paired.has(node.pos));
+  for (let left = 0; left < fixed.length; left += 1) {
+    for (let right = left + 1; right < fixed.length; right += 1) {
+      const distance = Math.hypot(fixed[left].x - fixed[right].x, fixed[left].y - fixed[right].y);
+      assert.ok(distance >= radius * 2, `${name}: paired bubbles ${fixed[left].pos} and ${fixed[right].pos} overlap`);
     }
   }
-
-  const byPos = new Map(nodes.map((node) => [node.pos, node]));
-  layout.stems.forEach((stem) => {
-    const a = byPos.get(stem.from);
-    const b = byPos.get(stem.to);
-    const width = Math.hypot(a.x - b.x, a.y - b.y);
-    assert.ok(Math.abs(width - RADIAL_PAIR_WIDTH) < 2, `${name}: pair ${stem.from}-${stem.to} keeps the pair width (${width.toFixed(1)})`);
-  });
-
-  const chain = [...nodes].sort((a, b) => (a.sequenceIndex ?? a.pos) - (b.sequenceIndex ?? b.pos));
-  chain.slice(0, -1).forEach((node, index) => {
-    const next = chain[index + 1];
-    const step = Math.hypot(node.x - next.x, node.y - next.y);
-    // A helix next to a loop's closing pair may be given up to 7 extra steps of room to avoid collisions.
-    assert.ok(step <= RADIAL_SPACING * 8 + 2, `${name}: backbone step ${node.pos}->${next.pos} stays bounded (${step.toFixed(1)})`);
-  });
-
-  // The stored template is untouched and the function is deterministic.
-  const again = arrangeNucleotidesRadially(layout.nucleotides, layout.stems, { width: 1280, height: 980 });
-  assert.deepEqual(
-    again.nucleotides.map((node) => [node.x, node.y]),
-    nodes.map((node) => [node.x, node.y]),
-    `${name}: arrangement is deterministic`,
-  );
+  // Unpaired bases may sit a little closer in the drawing; the canvas nudges them apart for display.
+  const shown = spreadOverlappingBubbles(nodes, layout.stems, radius);
+  for (let left = 0; left < nodes.length; left += 1) {
+    for (let right = left + 1; right < nodes.length; right += 1) {
+      const a = shown.get(nodes[left].pos);
+      const b = shown.get(nodes[right].pos);
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      assert.ok(distance >= radius * 2, `${name}: bubbles ${nodes[left].pos} and ${nodes[right].pos} overlap on the canvas`);
+      const stored = Math.hypot(nodes[left].x - nodes[right].x, nodes[left].y - nodes[right].y);
+      assert.ok(stored >= DIAGRAM_BUBBLE_SPACING * 0.8, `${name}: positions ${nodes[left].pos} and ${nodes[right].pos} are ${stored.toFixed(1)} apart`);
+    }
+  }
 });
-
-assert.equal(buildRadialLayout([{ pos: 1, base: "A", x: 0, y: 0 }], []), null, "no pairs means no radial arrangement");
 
 // Theme decides which coordinates an rRNA template gets.
 const rrna5sBase = { ...createDefaultProject(), sequence: human5S.split("") };
@@ -1091,8 +1089,32 @@ assert.deepEqual(
 assert.notDeepEqual(
   rrna5sBubble.nucleotides.map((node) => [node.x, node.y]),
   rrna5sPublication.nucleotides.map((node) => [node.x, node.y]),
-  "Bubble theme re-arranges the 5S template",
+  "Bubble theme draws the 5S template at its own size",
 );
+{
+  // Same drawing, only larger: Bubble coordinates are the Publication ones scaled about the centre.
+  const centre = (nodes) => ({
+    x: (Math.min(...nodes.map((node) => node.x)) + Math.max(...nodes.map((node) => node.x))) / 2,
+    y: (Math.min(...nodes.map((node) => node.y)) + Math.max(...nodes.map((node) => node.y))) / 2,
+  });
+  const from = centre(rrna5sPublication.nucleotides);
+  const to = centre(rrna5sBubble.nucleotides);
+  const factor = DIAGRAM_BUBBLE_SPACING / DIAGRAM_TEXT_SPACING;
+  rrna5sBubble.nucleotides.forEach((node, index) => {
+    const source = rrna5sPublication.nucleotides[index];
+    assert.ok(
+      Math.abs(node.x - to.x - (source.x - from.x) * factor) <= 2 &&
+        Math.abs(node.y - to.y - (source.y - from.y) * factor) <= 2,
+      `5S position ${node.pos}: Bubble theme is the same drawing, scaled`,
+    );
+  });
+  assert.ok(
+    rrna5sBubble.nucleotides.every(
+      (node) => node.x <= rrna5sBubble.settings.canvasWidth - 40 && node.y <= rrna5sBubble.settings.canvasHeight - 40,
+    ),
+    "the canvas grows to hold the larger 5S figure",
+  );
+}
 assert.deepEqual(rrna5sBubble.stems, rrna5sPublication.stems, "Bubble theme never changes the template pairing");
 const rrna5sBubbleEdited = syncProjectToSequence(rrna5sBubble, human5S.split(""), rrna5sTemplate);
 assert.deepEqual(
@@ -1214,10 +1236,13 @@ assert.ok(window58.recommendedCanvasWidth <= mature58.recommendedCanvasWidth, "c
 // The 5 prime end starts left of the opening and the chain first moves down the left side.
 assert.ok(mature58.nucleotides[0].x < mature58.nucleotides[156].x, "5.8S 5 prime end sits left of the 3 prime end");
 assert.ok(mature58.nucleotides[20].y > mature58.nucleotides[0].y, "5.8S leader descends from the 5 prime end");
-assert.ok(Math.abs(mature58.nucleotides[20].x - mature58.nucleotides[0].x) <= 1, "5.8S 5 prime strand runs straight down");
-assert.equal(
-  Math.min(...mature58.nucleotides.map((node) => node.x)),
-  mature58.nucleotides[0].x,
+assert.ok(
+  Math.abs(mature58.nucleotides[20].x - mature58.nucleotides[0].x) <=
+    (mature58.nucleotides[20].y - mature58.nucleotides[0].y) * 0.08,
+  "5.8S 5 prime strand runs down, almost upright",
+);
+assert.ok(
+  mature58.nucleotides.findIndex((node) => node.x === Math.min(...mature58.nucleotides.map((entry) => entry.x))) <= 24,
   "5.8S 5 prime strand is the left edge of the figure",
 );
 const short58 = buildRrna5_8sLayout(RRNA_5_8S_REFERENCE_SEQUENCE.slice(0, 40).split(""));
@@ -1225,7 +1250,7 @@ assert.equal(short58.stems.length, 0, "a fragment without any template pair has 
 assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.isFinite(node.y)), "an unpaired fragment still gets coordinates");
 
 
-// --- Regional relationships follow the lab's reference drawing ---------------
+// --- Regional relationships of the published drawings -------------------------
 // 5S: helix I upright at the top with both ends up, helix II/III arm to the right,
 // helix IV/V arm straight down and coaxial with helix I.
 {
@@ -1237,16 +1262,16 @@ assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.
   assert.ok(row(21).x > row(14).x + 100, "5S helix II/III arm extends to the right");
   assert.ok(Math.abs(row(21).y - row(14).y) <= 1, "5S helix II/III arm is horizontal");
   assert.ok(row(38).x > row(21).x, "5S hairpin loop C is at the right end of that arm");
-  assert.ok(row(80).y > row(66).y + 100, "5S helix IV/V arm extends downward");
-  assert.ok(Math.abs(row(109).x - row(110).x) <= 1, "5S helix IV/V arm is coaxial with helix I");
+  assert.ok(row(80).y > row(67).y + 100, "5S helix IV/V arm extends downward");
+  assert.ok(Math.abs(row(108).x - row(110).x) <= 1, "5S helix IV/V arm is coaxial with helix I");
   assert.ok(row(88).y > row(80).y, "5S hairpin loop D is at the bottom");
-  assert.ok(row(14).y > row(9).y && row(66).y > row(14).y, "5S arms leave the junction below helix I, the right arm above the lower arm");
+  assert.ok(row(14).y > row(9).y && row(67).y > row(14).y, "5S arms leave the junction below helix I, the right arm above the lower arm");
 }
 // 5.8S: 5 prime strand down the left, bend, helix B upright, small hairpin on its left,
 // long-loop hairpin on the upper right, GC-rich hairpin further right, 3 prime strand to the right.
 {
   const node = (canonical) => window58.nucleotides[canonical - 1];
-  assert.ok(node(20).y > node(1).y && Math.abs(node(20).x - node(1).x) <= 1, "5.8S 5 prime strand runs straight down");
+  assert.ok(node(20).y > node(1).y && Math.abs(node(20).x - node(1).x) <= (node(20).y - node(1).y) * 0.08, "5.8S 5 prime strand runs down, almost upright");
   assert.ok(node(32).x > node(21).x && node(32).y > node(21).y, "5.8S strand then turns down and to the right");
   assert.ok(node(40).x > node(33).x && node(40).y < node(33).y, "5.8S strand rises to the right into helix B");
   assert.ok(Math.abs(node(41).x - node(43).x) <= 1 && node(43).y < node(41).y, "5.8S helix B stands upright");
@@ -1487,124 +1512,93 @@ function assertOnOneCircle(points, tolerance, message) {
   });
 }
 
-{
-  // 5S: internal loops are stacked ladders with a side bulge, as in the lab's
-  // drawing, not circles. Checked in both spacings.
-  const partner = [];
-  const stack = [];
-  RRNA_5S_REFERENCE_STRUCTURE.split("").forEach((symbol, index) => {
-    if (symbol === "(") {
-      stack.push(index);
-    } else if (symbol === ")") {
-      const open = stack.pop();
-      partner[open] = index;
-      partner[index] = open;
-    }
-  });
-  const internalLoops = [];
-  for (let open = 0; open < 120; open += 1) {
-    const close = partner[open];
-    if (close === undefined || close < open || partner[open + 1] === close - 1) {
-      continue;
-    }
-    let innerOpen = open + 1;
-    while (innerOpen < close && partner[innerOpen] === undefined) {
-      innerOpen += 1;
-    }
-    const innerClose = partner[innerOpen];
-    if (innerOpen >= close || innerClose === undefined) {
-      continue; // hairpin
-    }
-    let extra = false;
-    for (let index = innerClose + 1; index < close; index += 1) {
-      extra = extra || partner[index] !== undefined;
-    }
-    // One inner helix and unpaired bases on both strands: an internal loop.
-    if (!extra && innerOpen - open > 1 && close - innerClose > 1) {
-      internalLoops.push({ open, innerOpen, innerClose, close });
-    }
+// --- rRNA figures are the published drawings ----------------------------------
+// Every base sits where the published diagram puts it: the figure is that
+// drawing scaled by one factor and moved, nothing else.
+function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublished = 1) {
+  const factor = spacing / diagramStep(published);
+  const anchor = nodes[firstPublished - 1];
+  const [anchorX, anchorY] = published[firstPublished - 1];
+  for (let index = firstPublished - 1; index < published.length; index += 1) {
+    const expectedX = anchor.x + (published[index][0] - anchorX) * factor;
+    const expectedY = anchor.y + (published[index][1] - anchorY) * factor;
+    const off = Math.hypot(nodes[index].x - expectedX, nodes[index].y - expectedY);
+    assert.ok(off <= 1.5, `${name}: position ${index + 1} is ${off.toFixed(1)} px away from the published drawing`);
   }
-  assert.equal(internalLoops.length, 7, "the 5S reference structure has seven internal loops");
+}
+{
+  assert.equal(RRNA_5S_PUBLISHED_COORDINATES.length, 120, "published 5S drawing has 120 positions");
+  assert.equal(RRNA_5_8S_PUBLISHED_COORDINATES.length, 153, "published 5.8S drawing has 153 positions");
+  assertIsPublishedDrawing("5S text themes", RRNA_5S_TEMPLATE_ROWS, RRNA_5S_PUBLISHED_COORDINATES, DIAGRAM_TEXT_SPACING);
+  assertIsPublishedDrawing(
+    "5S Bubble theme",
+    buildRrna5SLayout(human5S.split(""), DIAGRAM_BUBBLE_SPACING).nucleotides,
+    RRNA_5S_PUBLISHED_COORDINATES,
+    DIAGRAM_BUBBLE_SPACING,
+  );
+  // 5.8S: positions 1 and 2 are folded onto position 3 in the published drawing
+  // and are straightened here; every other position is as published.
+  const { RRNA_5_8S_TEXT_SPACING } = require(path.join(outDir, "rrna5_8s.js"));
+  assertIsPublishedDrawing("5.8S text themes", window58.nucleotides, RRNA_5_8S_PUBLISHED_COORDINATES, RRNA_5_8S_TEXT_SPACING, 3);
+  assertIsPublishedDrawing(
+    "5.8S Bubble theme",
+    buildRrna5_8sLayout(RRNA_5_8S_REFERENCE_SEQUENCE.split(""), DIAGRAM_BUBBLE_SPACING).nucleotides,
+    RRNA_5_8S_PUBLISHED_COORDINATES,
+    DIAGRAM_BUBBLE_SPACING,
+    3,
+  );
+  // The mature form is the same drawing with one more base at the 5 prime end.
+  assertIsPublishedDrawing(
+    "mature 5.8S",
+    mature58.nucleotides.slice(1),
+    RRNA_5_8S_PUBLISHED_COORDINATES,
+    RRNA_5_8S_TEXT_SPACING,
+    3,
+  );
 
-  const bubble5S = arrangeNucleotidesRadially(
-    rrna5sReferenceLayout.nucleotides,
-    rrna5sReferenceLayout.stems,
-    { width: 1280, height: 980 },
-    require(path.join(outDir, "rrna5s.js")).RRNA_5S_LAYOUT_GUIDE,
-  ).nucleotides;
-
-  [
-    ["text themes", RRNA_5S_TEMPLATE_ROWS.map((row) => ({ x: row.x, y: row.y }))],
-    ["Bubble theme", bubble5S],
-  ].forEach(([name, points]) => {
-    const spacing = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-    internalLoops.forEach(({ open, innerOpen, innerClose, close }) => {
-      const label = `5S ${name}: internal loop ${open + 1}-${close + 1}`;
-      // The arm stays straight through the loop: the two pairs are parallel
-      // and at right angles to the line that joins their midpoints.
-      const outer = { x: points[close].x - points[open].x, y: points[close].y - points[open].y };
-      const inner = { x: points[innerClose].x - points[innerOpen].x, y: points[innerClose].y - points[innerOpen].y };
-      const axis = {
-        x: (points[innerOpen].x + points[innerClose].x - points[open].x - points[close].x) / 2,
-        y: (points[innerOpen].y + points[innerClose].y - points[open].y - points[close].y) / 2,
-      };
-      const sine = (u, v) => Math.abs(u.x * v.y - u.y * v.x) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
-      const cosine = (u, v) => Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
-      assert.ok(sine(outer, inner) <= 0.05, `${label}: pairs are parallel`);
-      assert.ok(cosine(outer, axis) <= 0.05, `${label}: arm stays straight`);
-
-      // Stacked: the inner pair sits one step past the shorter strand, and that
-      // strand continues the ladder in a straight line at even steps.
-      const before = innerOpen - open - 1;
-      const after = close - innerClose - 1;
-      const shorter = Math.min(before, after);
-      const reach = Math.hypot(axis.x, axis.y);
-      assert.ok(
-        Math.abs(reach - spacing * (shorter + 1)) <= 2,
-        `${label}: inner pair is ${shorter + 1} steps along the arm (${(reach / spacing).toFixed(2)})`,
-      );
-      const ladder = [];
-      if (before <= after) for (let index = open; index <= innerOpen; index += 1) ladder.push(points[index]);
-      if (after <= before) for (let index = innerClose; index <= close; index += 1) ladder.push(points[index]);
-      ladder.slice(0, -1).forEach((point, index) => {
-        const next = ladder[index + 1];
-        // Skip the jump between the two strands of a symmetric loop.
-        if (before === after && index === before + 1) return;
-        const step = { x: next.x - point.x, y: next.y - point.y };
-        assert.ok(sine(step, axis) <= 0.08, `${label}: shorter strand runs straight along the arm`);
-        assert.ok(Math.abs(Math.hypot(step.x, step.y) - spacing) <= 2, `${label}: shorter strand keeps even steps`);
-      });
-    });
+  // Straightened and extended ends continue their strand in a line, one step at a time.
+  const collinear = (a, b, c) =>
+    Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / (Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - a.x, c.y - a.y));
+  const nodes = mature58.nucleotides;
+  [0, 1, 2].forEach((index) => {
+    assert.ok(collinear(nodes[4], nodes[3], nodes[index]) <= 0.06, `5.8S 5 prime end: base ${index + 1} continues the strand`);
+    const step = Math.hypot(nodes[index].x - nodes[index + 1].x, nodes[index].y - nodes[index + 1].y);
+    assert.ok(Math.abs(step - RRNA_5_8S_TEXT_SPACING) <= 2, `5.8S 5 prime end: step ${index + 1} is one spacing`);
+  });
+  [154, 155, 156].forEach((index) => {
+    assert.ok(collinear(nodes[152], nodes[153], nodes[index]) <= 0.06, `5.8S 3 prime extension: base ${index + 1} continues the strand`);
+    const step = Math.hypot(nodes[index].x - nodes[index - 1].x, nodes[index].y - nodes[index - 1].y);
+    assert.ok(Math.abs(step - RRNA_5_8S_TEXT_SPACING) <= 2, `5.8S 3 prime extension: step into ${index + 1} is one spacing`);
   });
 }
 
 {
-  // Without a template guide an internal loop is one circle with both helices
-  // as parallel chords.
-  const structure = "((((..((((....))))....))))";
-  const nodes = structure.split("").map((_, index) => ({ pos: index + 1, base: "A", x: 0, y: 0 }));
-  const stems = [];
-  const stack = [];
-  structure.split("").forEach((symbol, index) => {
-    if (symbol === "(") stack.push(index + 1);
-    if (symbol === ")") stems.push({ from: stack.pop(), to: index + 1 });
-  });
-  const layout = buildRadialLayout(nodes, stems);
-  const at = (pos) => layout.positions.get(pos);
-  // Loop closed by 4-23 and 7-18, with 5-6 and 19-22 unpaired.
-  assertOnOneCircle([4, 5, 6, 7, 18, 19, 20, 21, 22, 23].map(at), 1.5, "round internal loop");
+  // 5S internal loops are drawn as in the published diagram: the two helices
+  // stay in one line and the loop between them is longer than it is wide, not a circle.
+  const row = (position) => RRNA_5S_TEMPLATE_ROWS[position - 1];
+  // Loop E: closed by 71-104 and 78-98.
+  const loopE = [71, 72, 73, 74, 75, 76, 77, 78, 98, 99, 100, 101, 102, 103, 104].map(row);
+  const height = Math.max(...loopE.map((point) => point.y)) - Math.min(...loopE.map((point) => point.y));
+  const width = Math.max(...loopE.map((point) => point.x)) - Math.min(...loopE.map((point) => point.x));
+  assert.ok(height > width * 1.3, `5S loop E is elongated along its arm (${height} by ${width})`);
+  assert.ok(Math.abs(row(71).x - row(78).x) <= 1 && Math.abs(row(104).x - row(98).x) <= 1, "5S helices IV and V stay in one line across loop E");
 }
 
 {
-  // 5.8S: where the free strand changes direction the corner is rounded,
-  // so no single step turns sharply.
-  const strand = window58.nucleotides;
-  for (let index = 1; index < 39; index += 1) {
-    const before = Math.atan2(strand[index].y - strand[index - 1].y, strand[index].x - strand[index - 1].x);
-    const after = Math.atan2(strand[index + 1].y - strand[index].y, strand[index + 1].x - strand[index].x);
-    const turn = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) * (180 / Math.PI);
-    assert.ok(turn <= 24, `5.8S 5 prime strand turns ${turn.toFixed(0)} degrees at position ${index + 1}`);
-  }
+  // tRNA: the cloverleaf pairing of yeast tRNA-Phe is the published one
+  // (RNAcentral URS000011107D, R2DT with the GtRNAdb template E_Phe).
+  const phe = "GCGGAUUUAGCUCAGUUGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCACCA";
+  const published = "(((((((..((((........)))).(((((.......))))).....(((((.......)))))))))))).";
+  const expected = [];
+  const open = [];
+  published.split("").forEach((symbol, index) => {
+    if (symbol === "(") open.push(index + 1);
+    if (symbol === ")") expected.push(`${open.pop()}-${index + 1}`);
+  });
+  const layout = buildSprinzlTRnaLayout(phe.split(""));
+  const indexByPos = new Map(layout.mappedPositions.map((entry) => [entry.pos, entry.sequenceIndex]));
+  const drawn = layout.stems.map((stem) => `${indexByPos.get(stem.from)}-${indexByPos.get(stem.to)}`);
+  assert.deepEqual([...drawn].sort(), [...expected].sort(), "tRNA-Phe cloverleaf pairs match the published structure");
 }
 
 console.log("structure layout tests passed");

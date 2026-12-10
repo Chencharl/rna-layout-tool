@@ -1,10 +1,10 @@
 /**
  * 5.8S rRNA secondary-structure layout.
  *
- * The template is a pairing map over 153 canonical positions. Coordinates are
- * generated from that pairing (stacked pairs as ladders, loops as circles, the
- * long unpaired exterior on an open ring), so every theme gets a layout without
- * overlapping positions. Nothing is predicted: the pairs are fixed below.
+ * The template covers 153 canonical positions. Both the pairing and the
+ * position of every base come from the published diagram of human 5.8S rRNA
+ * (rrna5_8sDiagram.ts); the drawing is only scaled. Nothing is predicted or
+ * arranged here.
  *
  * Input is first aligned to the 153-nt reference sequence by identity, so the
  * mature 157-nt human 5.8S maps with 1 extra 5′ and 3 extra 3′ positions.
@@ -24,7 +24,8 @@
  */
 
 import { getRenderableBase } from "./annotations";
-import { buildRadialLayout, type RadialGuide } from "./radialLayout";
+import { diagramScale, placeOnCanvas, type DiagramPoint } from "./publishedDiagram";
+import { RRNA_5_8S_PUBLISHED_COORDINATES } from "./rrna5_8sDiagram";
 import type { RnaNucleotide, RnaPairStatus, RnaStem } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -41,13 +42,14 @@ export const RRNA_5_8S_CANONICAL_LENGTH = 153;
  * mature 157-nt human 5.8S (RNAcentral URS0000005270) has one more base at the
  * 5′ end and three more (CUU) at the 3′ end.
  *
- * Structure: the secondary structure RNAcentral publishes for that sequence,
- * drawn by R2DT from the RiboVision template, which is derived from the
- * three-dimensional structure of the ribosome. 20 base pairs, 19 Watson-Crick
- * and 1 G-U on the human sequence. 19 of the 20 are also in the Rfam RF00002
- * comparative consensus (European LSU rRNA database, PMID 11125083).
+ * Structure and drawing: the secondary-structure diagram RNAcentral publishes
+ * for that sequence, drawn by R2DT from the RiboVision template, which is
+ * derived from the three-dimensional structure of the ribosome. 20 base pairs,
+ * 19 Watson-Crick and 1 G-U on the human sequence. 19 of the 20 are also in
+ * the Rfam RF00002 comparative consensus (European LSU rRNA database,
+ * PMID 11125083).
  *
- * The pairing is taken from that reference, never predicted here. Input
+ * The pairing and the base positions are taken from that diagram. Input
  * sequences are aligned to the reference by identity so that extra bases at
  * either end do not shift the template.
  */
@@ -63,10 +65,13 @@ const ALIGNMENT_MIN_IDENTITY = 0.8;
 /** Minimum length before a "truncation" warning fires (5′ tail 11-12 nt short). */
 const TRUNCATION_THRESHOLD = 141;
 
-// Spacing for the text themes; the Bubble theme re-arranges from the same pairs.
-const TEMPLATE_SPACING = 25;
-const TEMPLATE_PAIR_WIDTH = 56;
 const TEMPLATE_CANVAS = { width: 1280, height: 980 };
+
+/** Distance between neighbouring bases for the text themes. */
+export const RRNA_5_8S_TEXT_SPACING = 25;
+
+/** First position the published drawing places on its own (see publishedPoint). */
+const FIRST_PUBLISHED_POSITION = 3;
 
 // ---------------------------------------------------------------------------
 // Canonical pairing map (1-based positions, 153-nt reference)
@@ -176,66 +181,60 @@ function findCanonicalStart(sequence: string[]): number {
 }
 
 /**
- * Arrangement of the 5.8S figure, following the lab's reference drawing.
- * Canonical positions, headings in degrees clockwise from "right" on screen:
+ * Position of a canonical position, or of an extra base beyond either end, in
+ * the published drawing's own units.
  *
- *   1-20     5′ strand runs straight down from the top left
- *   21-32    turns down and to the right
- *   33-40    rises to the right into helix B
- *   41/100   helix B stands upright; the junction above it carries the small
- *            hairpin on the left and the long-loop hairpin on the upper right
- *   101-104  strand continues down and to the right
- *   105/112  small hairpin, perpendicular to the strand
- *   113/135  GC-rich hairpin, leaning up and to the right
- *   136-137  two steps out of the hairpin, along its base pair
- *   138-153  3′ strand runs to the right, rising slightly
- *
- * A 5′ extension continues the vertical strand upward; a 3′ extension
- * continues the 3′ strand.
+ * Positions 3-153 are used exactly as published. Positions 1 and 2 are not:
+ * the drawing's template starts at position 3 and squeezes the two bases
+ * before it onto that spot, so here they continue the line of the 5′ strand
+ * instead. Extra 5′ bases continue the same line, and extra 3′ bases continue
+ * the line of the 3′ strand, one step apart.
  */
-function buildLayoutGuide(canonicalStart: number): RadialGuide {
-  const canonical = (index: number) => canonicalStart + index;
-
-  return {
-    exteriorHeading: (index) => {
-      const position = canonical(index);
-      if (position <= 20) return 90;
-      if (position <= 32) return 37;
-      if (position <= 100) return -25;
-      if (position <= 135) return 30;
-      // Two steps straight out of the hairpin before the 3′ strand turns, so it clears the helix.
-      if (position <= 137) return 51;
-      return -12;
-    },
-    exteriorStemAxis: (openIndex) => {
-      const position = canonical(openIndex);
-      if (position === 41) return -90;
-      if (position === 105) return -60;
-      if (position === 113) return -39;
-      return undefined;
-    },
+function publishedPoint(canonicalPosition: number): readonly [number, number] {
+  const coordinates = RRNA_5_8S_PUBLISHED_COORDINATES;
+  const along = (from: number, to: number, steps: number): readonly [number, number] => {
+    const [fromX, fromY] = coordinates[from - 1];
+    const [toX, toY] = coordinates[to - 1];
+    return [toX + (toX - fromX) * steps, toY + (toY - fromY) * steps];
   };
+
+  if (canonicalPosition < FIRST_PUBLISHED_POSITION) {
+    return along(FIRST_PUBLISHED_POSITION + 1, FIRST_PUBLISHED_POSITION, FIRST_PUBLISHED_POSITION - canonicalPosition);
+  }
+  if (canonicalPosition > RRNA_5_8S_CANONICAL_LENGTH) {
+    return along(
+      RRNA_5_8S_CANONICAL_LENGTH - 1,
+      RRNA_5_8S_CANONICAL_LENGTH,
+      canonicalPosition - RRNA_5_8S_CANONICAL_LENGTH,
+    );
+  }
+  return coordinates[canonicalPosition - 1];
 }
 
 /**
  * Build the nucleotide + stem layout for a 5.8S rRNA sequence.
  *
- * Coordinates come from the pairing map, not from a hand-entered table, so the
- * same routine serves the canonical form, 5′-extended and 5′-truncated forms and
- * the mature form with a 3′ extension. Extra positions outside the 153 canonical
- * ones are drawn unpaired.
+ * Coordinates come from the published drawing, so the same routine serves the
+ * canonical form, 5′-extended and 5′-truncated forms and the mature form with a
+ * 3′ extension. Extra positions outside the 153 canonical ones are drawn
+ * unpaired, continuing the strand they extend.
+ *
+ * `spacing` is the distance between neighbouring bases; the Bubble theme asks
+ * for a larger one. The figure is the same drawing at either size.
  *
  * Modifications arrive via the annotation layer only.
  *
  * Returns the canvas size needed to show the whole figure.
  */
-export function buildRrna5_8sLayout(sequence: string[]): {
+export function buildRrna5_8sLayout(
+  sequence: string[],
+  spacing: number = RRNA_5_8S_TEXT_SPACING,
+): {
   nucleotides: RnaNucleotide[];
   stems: RnaStem[];
   warnings: string[];
   recommendedCanvasHeight: number;
   recommendedCanvasWidth: number;
-  guide: RadialGuide;
 } {
   const seqLen = sequence.length;
   const warnings: string[] = [];
@@ -328,26 +327,28 @@ export function buildRrna5_8sLayout(sequence: string[]): {
     });
   }
 
-  // ── Coordinates from the pairing ─────────────────────────────────────────
-  const guide = buildLayoutGuide(canonicalStart);
-  const layout = buildRadialLayout(drafts, stems, TEMPLATE_SPACING, TEMPLATE_PAIR_WIDTH, guide);
-  const recommendedCanvasWidth = Math.max(TEMPLATE_CANVAS.width, layout?.width ?? 0);
-  const recommendedCanvasHeight = Math.max(TEMPLATE_CANVAS.height, layout?.height ?? 0);
-  const offsetX = layout ? (recommendedCanvasWidth - layout.width) / 2 : 0;
-  const offsetY = layout ? (recommendedCanvasHeight - layout.height) / 2 : 0;
+  // ── Coordinates from the published drawing ──────────────────────────────
+  // The scale is fixed by the whole drawing, so a truncated form keeps the size
+  // of the full figure.
+  const factor = diagramScale(RRNA_5_8S_PUBLISHED_COORDINATES, spacing);
+  const scaled: DiagramPoint[] = drafts.map((draft) => {
+    const [x, y] = publishedPoint(draft.canPos);
+    return { x: x * factor, y: y * factor };
+  });
+  const placed = placeOnCanvas(scaled, TEMPLATE_CANVAS);
 
   const nucleotides: RnaNucleotide[] = drafts.map((draft, idx) => {
-    const point = layout?.positions.get(draft.pos);
     const { canPos: _canPos, ...nucleotide } = draft;
     void _canPos;
 
-    return {
-      ...nucleotide,
-      // Without any pair in range (very short fragments) fall back to a straight line.
-      x: point ? Math.round(point.x + offsetX) : 80 + idx * TEMPLATE_SPACING,
-      y: point ? Math.round(point.y + offsetY) : TEMPLATE_CANVAS.height / 2,
-    };
+    return { ...nucleotide, x: placed.points[idx].x, y: placed.points[idx].y };
   });
 
-  return { nucleotides, stems, warnings, recommendedCanvasHeight, recommendedCanvasWidth, guide };
+  return {
+    nucleotides,
+    stems,
+    warnings,
+    recommendedCanvasHeight: placed.height,
+    recommendedCanvasWidth: placed.width,
+  };
 }

@@ -144,6 +144,7 @@ function estimateTextWidth(text: string, fontSize: number) {
 }
 
 type Box = { left: number; right: number; top: number; bottom: number };
+export type BubbleLabelBox = Box;
 
 function boxesOverlap(a: Box, b: Box) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -190,6 +191,7 @@ export function buildBubbleLabelLayout(
   radius: number,
   labelTextByPos: Map<number, string>,
   fontSize = BUBBLE_LABEL_FONT_SIZE,
+  reserved: ReadonlyArray<BubbleLabelBox> = [],
 ): Map<number, BubbleLabelPlacement> {
   const placements = new Map<number, BubbleLabelPlacement>();
   const drawable = nucleotides.filter((nucleotide) => isDrawable(nucleotide) && positions.has(nucleotide.pos));
@@ -225,7 +227,8 @@ export function buildBubbleLabelLayout(
     });
   });
 
-  const placedBoxes: Box[] = [];
+  // Space already taken by other marks (the 5′ and 3′ labels) counts as placed.
+  const placedBoxes: Box[] = [...reserved];
   const angleOffsets = [0, 25, -25, 50, -50, 80, -80, 115, -115, 150, -150, 180];
   const distances = [radius + 13, radius + 22, radius + 32];
 
