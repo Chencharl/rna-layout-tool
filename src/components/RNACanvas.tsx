@@ -489,16 +489,6 @@ export function RNACanvas({
       }
     });
   }
-  const bubbleLabelLayout =
-    isBubble && bubblePositions
-      ? buildBubbleLabelLayout(
-          canvasNucleotides,
-          project.stems,
-          bubblePositions,
-          bubbleRadius,
-          bubbleLabelText,
-        )
-      : null;
   const firstNucleotide = backboneSourceNodes[0];
   const secondNucleotide = backboneSourceNodes[1];
   const lastNucleotide = backboneSourceNodes.at(-1);
@@ -509,6 +499,22 @@ export function RNACanvas({
   const threePrimeLabel = lastNucleotide
     ? getTerminalLabelPosition(lastNucleotide, previousNucleotide)
     : null;
+  // The 5′ and 3′ marks are drawn at a fixed spot; position labels keep off them.
+  const terminalLabelBoxes = [fivePrimeLabel, threePrimeLabel].flatMap((label) =>
+    label ? [{ left: label.x - 3, right: label.x + 22, top: label.y - 17, bottom: label.y + 5 }] : [],
+  );
+  const bubbleLabelLayout =
+    isBubble && bubblePositions
+      ? buildBubbleLabelLayout(
+          canvasNucleotides,
+          project.stems,
+          bubblePositions,
+          bubbleRadius,
+          bubbleLabelText,
+          undefined,
+          terminalLabelBoxes,
+        )
+      : null;
 
   function clientToSvg(clientX: number, clientY: number) {
     // The screen matrix accounts for the viewBox and for letterboxing when the
