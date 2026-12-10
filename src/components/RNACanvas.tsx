@@ -16,6 +16,12 @@ import type { RnaLabel, RnaProject, RnaStem } from "@/lib/types";
 
 type CanvasMode = "move-bases" | "move-labels" | "edit-bonds";
 
+const CANVAS_MODES: Array<{ mode: CanvasMode; label: string }> = [
+  { mode: "move-bases", label: "Move bases" },
+  { mode: "move-labels", label: "Move labels" },
+  { mode: "edit-bonds", label: "Edit pairs" },
+];
+
 type RNACanvasProps = {
   project: RnaProject;
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -25,6 +31,8 @@ type RNACanvasProps = {
   onFit: () => void;
   mode: CanvasMode;
   selectedPos: number | null;
+  /** Rendered under the canvas: notices, hints, and the current selection. */
+  statusBar?: React.ReactNode;
   onModeChange: (mode: CanvasMode) => void;
   onSelectPos: (pos: number | null) => void;
   onNucleotidePositionChange: (pos: number, x: number, y: number) => void;
@@ -186,6 +194,45 @@ function getRadialLabelPosition(
   };
 }
 
+/**
+ * Puts a number on the side of a base that has the most room: sixteen
+ * directions are tried and the one farthest from every other base and pair
+ * line wins, so numbers sit outside helices and outside loops.
+ */
+function getClearLabelPosition(
+  point: { x: number; y: number },
+  obstacles: Array<{ x: number; y: number }>,
+  distance: number,
+) {
+  const near = obstacles.filter((other) => {
+    const gap = Math.hypot(other.x - point.x, other.y - point.y);
+    return gap > 0.01 && gap < distance * 4;
+  });
+  let best = { x: point.x + distance * 0.8, y: point.y - distance * 0.6 };
+  let bestClearance = -1;
+
+  for (let step = 0; step < 16; step += 1) {
+    // Start at the upper right, the usual place for a number.
+    const angle = -Math.PI / 4 + (step * Math.PI) / 8;
+    const candidate = {
+      x: point.x + Math.cos(angle) * distance,
+      y: point.y + Math.sin(angle) * distance,
+    };
+    const clearance = near.reduce(
+      (smallest, other) =>
+        Math.min(smallest, Math.hypot(other.x - candidate.x, other.y - candidate.y)),
+      distance * 2,
+    );
+
+    if (clearance > bestClearance + 0.5) {
+      best = candidate;
+      bestClearance = clearance;
+    }
+  }
+
+  return best;
+}
+
 function getStemStroke(pairStatus?: string) {
   if (pairStatus === "wobble") {
     return "#0f766e";
@@ -280,6 +327,7 @@ export function RNACanvas({
   onFit,
   mode,
   selectedPos,
+  statusBar,
   onModeChange,
   onSelectPos,
   onNucleotidePositionChange,
@@ -377,6 +425,38 @@ export function RNACanvas({
         segment.to.sequenceIndex === segment.from.sequenceIndex + 1
       );
     });
+  // 5S text figures: numbers keep clear of the bases, the pair lines and each other.
+  const numberObstacles: Array<{ x: number; y: number }> = [];
+  const numberSpots = new Map<number, { x: number; y: number }>();
+  if (isFiveSRrna && !isBubble) {
+    const visibleByPos = new Map(
+      canvasNucleotides
+        .filter((nucleotide) => nucleotide.status !== "missing")
+        .map((nucleotide) => [nucleotide.pos, nucleotide]),
+    );
+    visibleByPos.forEach((nucleotide) => numberObstacles.push({ x: nucleotide.x, y: nucleotide.y }));
+    project.stems.forEach((stem) => {
+      const from = visibleByPos.get(stem.from);
+      const to = visibleByPos.get(stem.to);
+      if (!from || !to) {
+        return;
+      }
+      [0.25, 0.5, 0.75].forEach((share) => {
+        numberObstacles.push({
+          x: from.x + (to.x - from.x) * share,
+          y: from.y + (to.y - from.y) * share,
+        });
+      });
+    });
+    // Placed in 5'→3' order; each number then counts as taken space for the next ones.
+    [...visibleByPos.values()]
+      .sort((left, right) => left.pos - right.pos)
+      .forEach((nucleotide) => {
+        const spot = getClearLabelPosition(nucleotide, numberObstacles, 19);
+        numberSpots.set(nucleotide.pos, spot);
+        numberObstacles.push(spot);
+      });
+  }
   const canvasCenter = {
     x: project.settings.canvasWidth / 2,
     y: project.settings.canvasHeight / 2,
@@ -431,15 +511,15 @@ export function RNACanvas({
     : null;
 
   function clientToSvg(clientX: number, clientY: number) {
-    if (!svgRef.current) {
+    // The screen matrix accounts for the viewBox and for letterboxing when the
+    // canvas area does not have the same aspect ratio as the figure.
+    const matrix = svgRef.current?.getScreenCTM();
+    if (!matrix) {
       return { x: 0, y: 0 };
     }
 
-    const rect = svgRef.current.getBoundingClientRect();
-    return {
-      x: viewX + ((clientX - rect.left) / rect.width) * viewWidth,
-      y: viewY + ((clientY - rect.top) / rect.height) * viewHeight,
-    };
+    const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    return { x: point.x, y: point.y };
   }
 
   function handleMouseMove(event: React.MouseEvent<SVGSVGElement>) {
@@ -517,51 +597,51 @@ export function RNACanvas({
   }
 
   function handleCanvasClick(event: React.MouseEvent<SVGSVGElement>) {
+    // Only a click on empty canvas clears the selection. The click that follows
+    // a press on a base or label bubbles up here too and must leave it alone.
+    const target = event.target as Element;
+    if (target !== event.currentTarget && !target.hasAttribute("data-canvas-background")) {
+      return;
+    }
+
     onSelectPos(null);
   }
 
   return (
-    <section className="canvas-panel">
-      <div className="section-heading canvas-heading">
-        <div>
-          <h2>Canvas</h2>
-          <p>
-            {isConventionalTRna
-              ? `${project.title} as a connected tRNA cloverleaf map. Each nucleotide stays on one continuous RNA chain while stem pairings remain visible.`
-              : isFiveSRrna
-                ? `${project.title} on a fixed 5S rRNA secondary-structure template. Pairing lines and coordinates come from the template, not from structure prediction.`
-              : `${project.title} with a continuous 5&apos;&rarr;3&apos; RNA backbone and publication-style secondary-structure scaffold. Drag bases, drag marks, or edit pair bonds directly.`}
-          </p>
+    <section className="stage" aria-label="Canvas">
+      <div className="stage-toolbar">
+        <div className="segmented" role="group" aria-label="Canvas tool">
+          {CANVAS_MODES.map((item) => (
+            <button
+              key={item.mode}
+              type="button"
+              className={mode === item.mode ? "active" : ""}
+              aria-pressed={mode === item.mode}
+              onClick={() => onModeChange(item.mode)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div className="canvas-actions">
+        <div className="zoom-group" role="group" aria-label="Zoom">
           <button
             type="button"
-            className={mode === "move-bases" ? "active-button" : ""}
-            onClick={() => onModeChange("move-bases")}
+            className="button icon"
+            aria-label="Zoom out"
+            onClick={() => onZoomChange(Math.max(zoom - 0.2, 0.4))}
           >
-            Move Bases
+            −
           </button>
+          <span className="zoom-value">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
-            className={mode === "move-labels" ? "active-button" : ""}
-            onClick={() => onModeChange("move-labels")}
+            className="button icon"
+            aria-label="Zoom in"
+            onClick={() => onZoomChange(Math.min(zoom + 0.2, 3))}
           >
-            Move Labels
+            +
           </button>
-          <button
-            type="button"
-            className={mode === "edit-bonds" ? "active-button" : ""}
-            onClick={() => onModeChange("edit-bonds")}
-          >
-            Edit Bonds
-          </button>
-          <button type="button" onClick={() => onZoomChange(Math.min(zoom + 0.2, 3))}>
-            Zoom In
-          </button>
-          <button type="button" onClick={() => onZoomChange(Math.max(zoom - 0.2, 0.4))}>
-            Zoom Out
-          </button>
-          <button type="button" onClick={onFit}>
+          <button type="button" className="button" onClick={onFit}>
             Fit
           </button>
         </div>
@@ -586,6 +666,7 @@ export function RNACanvas({
             height={project.settings.canvasHeight}
             fill={theme.background}
             rx="24"
+            data-canvas-background=""
           />
           {isBubble ? (
             <g pointerEvents="none">
@@ -875,10 +956,9 @@ export function RNACanvas({
 
                   const numberPosition = isConventionalTRna
                     ? getRadialLabelPosition(nucleotide, canvasCenter, tRnaNodeRadius + 9)
-                    : {
-                        x: nucleotide.x + (isFiveSRrna ? 20 : 22),
-                        y: nucleotide.y - (isFiveSRrna ? 14 : 18),
-                      };
+                    : isFiveSRrna
+                      ? (numberSpots.get(nucleotide.pos) ?? { x: nucleotide.x + 20, y: nucleotide.y - 14 })
+                      : { x: nucleotide.x + 22, y: nucleotide.y - 18 };
 
                   return (
                     <text
@@ -1142,6 +1222,7 @@ export function RNACanvas({
           ) : null}
         </svg>
       </div>
+      {statusBar}
     </section>
   );
 }

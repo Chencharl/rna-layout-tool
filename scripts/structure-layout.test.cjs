@@ -26,6 +26,8 @@ execFileSync(
     "src/lib/bubbleStyle.ts",
     "src/lib/radialLayout.ts",
     "src/lib/rrna5_8s.ts",
+    "src/lib/projectTitle.ts",
+    "src/lib/modificationDictionary.ts",
     "--outDir",
     outDir,
     "--module",
@@ -1319,6 +1321,260 @@ assert.ok(short58.nucleotides.every((node) => Number.isFinite(node.x) && Number.
       });
     });
   });
+}
+
+// --- Figure title follows the structure on the canvas -----------------------
+{
+  const { getAutoTitle } = require(path.join(outDir, "projectTitle.js"));
+  const { BUILTIN_TEMPLATES: templates } = require(path.join(outDir, "templates.js"));
+  const titles = Object.fromEntries(templates.map((template) => [template.id, getAutoTitle(template)]));
+
+  assert.equal(titles.trna_classic, "tRNA cloverleaf working layout");
+  assert.equal(titles.rrna_5s_secondary_structure, "5S rRNA working layout");
+  assert.equal(titles.rrna_5_8s_secondary_structure, "5.8S rRNA working layout");
+  templates.forEach((template) => {
+    assert.match(titles[template.id], / working layout$/, `${template.id}: title ends in "working layout"`);
+  });
+  assert.equal(
+    getAutoTitle({ id: "imported_template", name: "My hairpin" }),
+    "My hairpin working layout",
+    "imported templates use their own name in the title",
+  );
+  assert.equal(
+    createDefaultProject().title,
+    titles.trna_classic,
+    "the default project is titled after its layout, not after a specific tRNA",
+  );
+}
+
+// --- Modification dictionary: the table the sequence codes come from --------
+{
+  const {
+    MODIFICATION_DICTIONARY,
+    findDictionaryEntry,
+    getSequenceTokenForEntry,
+    searchDictionary,
+    summarizeDictionaryUsage,
+  } = require(path.join(outDir, "modificationDictionary.js"));
+  const { resolveModificationToken } = require(path.join(outDir, "modificationMapping.js"));
+
+  const symbols = MODIFICATION_DICTIONARY.map((entry) => entry.symbol);
+  assert.equal(new Set(symbols).size, symbols.length, "each residue is listed once");
+  assert.ok(!symbols.some((symbol) => ["A", "C", "G", "U"].includes(symbol)), "plain bases are not dictionary rows");
+
+  MODIFICATION_DICTIONARY.forEach((entry) => {
+    assert.ok(entry.name, `${entry.symbol} has a name`);
+    assert.ok(entry.code === null || entry.code.length === 1, `${entry.symbol}: a code is one character`);
+    // Whatever the dictionary tells the user to type must resolve back to the same residue.
+    const resolved = resolveModificationToken(getSequenceTokenForEntry(entry));
+    assert.equal(resolved && resolved.modification, entry.symbol, `${entry.symbol}: its sequence token resolves to itself`);
+    assert.equal(resolved.base, entry.base, `${entry.symbol}: base matches`);
+  });
+
+  assert.equal(findDictionaryEntry("X").symbol, "acp3U");
+  assert.equal(findDictionaryEntry("*").name, "2-methylthio-N6-isopentenyladenosine");
+  assert.equal(findDictionaryEntry("ms2i6A").code, "*", "a symbol finds the same row as its code");
+  assert.equal(findDictionaryEntry("G"), null, "plain bases are not dictionary hits");
+  assert.equal(findDictionaryEntry("x").base, "U", "the dye-labelled acp3U is drawn as U");
+  assert.equal(findDictionaryEntry("f5Cm").code, "f", "a symbol listed twice keeps the code that can be typed");
+
+  assert.deepEqual(searchDictionary("queuosine").map((entry) => entry.symbol), ["Q", "manQ", "galQ"]);
+  assert.ok(searchDictionary("", "A").every((entry) => entry.base === "A"));
+  assert.equal(searchDictionary("X")[0].symbol, "acp3U", "an exact code hit is listed first");
+  assert.equal(searchDictionary("x")[0].symbol, "acp3U+Cy3B", "codes match case-sensitively");
+  assert.equal(searchDictionary("zzz").length, 0);
+
+  const usage = summarizeDictionaryUsage(createDefaultProject().nucleotides);
+  assert.deepEqual(
+    usage.map((group) => [group.entry.symbol, group.positions.map((position) => position.label)]),
+    [
+      ["D", ["16", "20"]],
+      ["ms2i6A", ["37"]],
+      ["acp3U", ["47"]],
+    ],
+    "usage lists the modified residues of the figure with their positions",
+  );
+}
+
+// --- Loops are round ---------------------------------------------------------
+// A loop is round when its bases and the pair(s) that close it share one circle.
+function circleThrough(a, b, c) {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  const ux =
+    ((a.x ** 2 + a.y ** 2) * (b.y - c.y) + (b.x ** 2 + b.y ** 2) * (c.y - a.y) + (c.x ** 2 + c.y ** 2) * (a.y - b.y)) / d;
+  const uy =
+    ((a.x ** 2 + a.y ** 2) * (c.x - b.x) + (b.x ** 2 + b.y ** 2) * (a.x - c.x) + (c.x ** 2 + c.y ** 2) * (b.x - a.x)) / d;
+  return { x: ux, y: uy, radius: Math.hypot(a.x - ux, a.y - uy) };
+}
+function assertOnOneCircle(points, tolerance, message) {
+  const circle = circleThrough(points[0], points[Math.floor(points.length / 2)], points[points.length - 1]);
+  points.forEach((point, index) => {
+    const offset = Math.abs(Math.hypot(point.x - circle.x, point.y - circle.y) - circle.radius);
+    assert.ok(offset <= tolerance, `${message}: point ${index} is ${offset.toFixed(1)} off the circle`);
+  });
+  return circle;
+}
+
+{
+  // tRNA: the D, anticodon and T loops are circles through the last pair of
+  // their stem, with every backbone step the same length, whatever the loop size.
+  const phe = "GCGGAUUUAGCUCAGUUGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCACCA";
+  const leu = "GUCAGGAUGGCCGAGUGGUCUAAGGCGCCAGACUCAAGUUCUGGUCUCCGUAUGGAGGCGUGGGUUCGAAUCCCACUUCUGACACCA";
+  const shortDLoop = phe.slice(0, 16) + phe.slice(18);
+  const loops = [
+    ["D loop", "13", "22", ["14", "15", "16", "17", "17a", "17b", "18", "19", "20", "20a", "20b", "21"]],
+    ["anticodon loop", "31", "39", ["32", "33", "34", "35", "36", "37", "38"]],
+    ["T loop", "53", "61", ["54", "55", "56", "57", "58", "59", "60"]],
+  ];
+
+  [
+    ["tRNA-Phe", phe],
+    ["tRNA-Leu", leu],
+    ["short D loop", shortDLoop],
+  ].forEach(([name, sequence]) => {
+    const nodes = buildSprinzlTRnaLayout(sequence.split("")).mappedPositions;
+    const byLabel = new Map(nodes.map((entry) => [entry.sprinzlLabel, entry]));
+
+    loops.forEach(([loopName, fromLabel, toLabel, labels]) => {
+      const ring = [fromLabel, ...labels.filter((label) => byLabel.has(label)), toLabel].map((label) => byLabel.get(label));
+      assert.ok(ring.length >= 5, `${name} ${loopName}: loop positions are mapped`);
+      assertOnOneCircle(ring, 1.5, `${name} ${loopName}`);
+      ring.slice(0, -1).forEach((entry, index) => {
+        const step = Math.hypot(entry.x - ring[index + 1].x, entry.y - ring[index + 1].y);
+        assert.ok(Math.abs(step - 40) <= 1.5, `${name} ${loopName}: step ${index} is ${step.toFixed(1)}, not 40`);
+      });
+    });
+
+    // Nothing in the figure overlaps, the long variable arm included.
+    for (let left = 0; left < nodes.length; left += 1) {
+      for (let right = left + 1; right < nodes.length; right += 1) {
+        const gap = Math.hypot(nodes[left].x - nodes[right].x, nodes[left].y - nodes[right].y);
+        assert.ok(
+          gap >= 36,
+          `${name}: ${nodes[left].sprinzlLabel} and ${nodes[right].sprinzlLabel} are ${gap.toFixed(1)} apart`,
+        );
+      }
+    }
+    assert.ok(nodes.every((entry) => entry.x >= 60 && entry.x <= 1220 && entry.y >= 40 && entry.y <= 940), `${name}: fits the default canvas`);
+  });
+
+  // Long variable arm: a straight helix, pairs at right angles to it, round loop at the end.
+  const leuLayout = buildSprinzlTRnaLayout(leu.split(""));
+  const leuByLabel = new Map(leuLayout.mappedPositions.map((entry) => [entry.sprinzlLabel, entry]));
+  const armPairs = [];
+  for (let index = 1; index <= 7; index += 1) {
+    const fivePrime = leuByLabel.get(`e1${index}`);
+    const threePrime = leuByLabel.get(`e2${index}`);
+    if (fivePrime && threePrime) {
+      armPairs.push([fivePrime, threePrime]);
+    }
+  }
+  assert.ok(armPairs.length >= 3, "tRNA-Leu has a paired variable arm");
+  const armAxis = { x: armPairs[1][0].x - armPairs[0][0].x, y: armPairs[1][0].y - armPairs[0][0].y };
+  armPairs.forEach(([fivePrime, threePrime], index) => {
+    const width = Math.hypot(threePrime.x - fivePrime.x, threePrime.y - fivePrime.y);
+    const skew = ((threePrime.x - fivePrime.x) * armAxis.x + (threePrime.y - fivePrime.y) * armAxis.y) / (width * 40);
+    assert.ok(Math.abs(width - 80) <= 1.5, `variable arm pair ${index + 1} keeps the pair width (${width.toFixed(1)})`);
+    assert.ok(Math.abs(skew) <= 0.03, `variable arm pair ${index + 1} is at right angles to the arm`);
+  });
+  const armLoop = ["e1", "e2", "e3", "e4", "e5"].filter((label) => leuByLabel.has(label)).map((label) => leuByLabel.get(label));
+  const lastPair = armPairs[armPairs.length - 1];
+  assertOnOneCircle([lastPair[0], ...armLoop, lastPair[1]], 1.5, "variable arm loop");
+  const strand = ["43", "44", "45", "e11"].map((label) => leuByLabel.get(label));
+  strand.slice(0, -1).forEach((entry, index) => {
+    const step = Math.hypot(entry.x - strand[index + 1].x, entry.y - strand[index + 1].y);
+    assert.ok(step >= 36 && step <= 50, `linker into the variable arm: step ${index} is ${step.toFixed(1)}`);
+  });
+}
+
+{
+  // rRNA: every internal loop of the 5S figure is one circle, in both spacings.
+  const partner = [];
+  const stack = [];
+  RRNA_5S_REFERENCE_STRUCTURE.split("").forEach((symbol, index) => {
+    if (symbol === "(") {
+      stack.push(index);
+    } else if (symbol === ")") {
+      const open = stack.pop();
+      partner[open] = index;
+      partner[index] = open;
+    }
+  });
+  const internalLoops = [];
+  for (let open = 0; open < 120; open += 1) {
+    const close = partner[open];
+    if (close === undefined || close < open || partner[open + 1] === close - 1) {
+      continue;
+    }
+    let innerOpen = open + 1;
+    while (innerOpen < close && partner[innerOpen] === undefined) {
+      innerOpen += 1;
+    }
+    const innerClose = partner[innerOpen];
+    if (innerOpen >= close || innerClose === undefined) {
+      continue; // hairpin
+    }
+    let extra = false;
+    for (let index = innerClose + 1; index < close; index += 1) {
+      extra = extra || partner[index] !== undefined;
+    }
+    // One inner helix and unpaired bases on both strands: an internal loop.
+    if (!extra && innerOpen - open > 1 && close - innerClose > 1) {
+      internalLoops.push({ open, innerOpen, innerClose, close });
+    }
+  }
+  assert.equal(internalLoops.length, 7, "the 5S reference structure has seven internal loops");
+
+  const bubble5S = arrangeNucleotidesRadially(
+    rrna5sReferenceLayout.nucleotides,
+    rrna5sReferenceLayout.stems,
+    { width: 1280, height: 980 },
+    require(path.join(outDir, "rrna5s.js")).RRNA_5S_LAYOUT_GUIDE,
+  ).nucleotides;
+
+  [
+    ["text themes", RRNA_5S_TEMPLATE_ROWS.map((row) => ({ x: row.x, y: row.y }))],
+    ["Bubble theme", bubble5S],
+  ].forEach(([name, points]) => {
+    internalLoops.forEach(({ open, innerOpen, innerClose, close }) => {
+      const ring = [];
+      for (let index = open; index <= innerOpen; index += 1) ring.push(points[index]);
+      for (let index = innerClose; index <= close; index += 1) ring.push(points[index]);
+      // Stored coordinates are whole numbers, so allow for rounding.
+      assertOnOneCircle(ring, 2, `5S ${name}: internal loop ${open + 1}-${close + 1}`);
+      // The arm stays straight through the loop: the two pairs are parallel
+      // and at right angles to the line that joins their midpoints.
+      const outer = { x: points[close].x - points[open].x, y: points[close].y - points[open].y };
+      const inner = { x: points[innerClose].x - points[innerOpen].x, y: points[innerClose].y - points[innerOpen].y };
+      const axis = {
+        x: (points[innerOpen].x + points[innerClose].x - points[open].x - points[close].x) / 2,
+        y: (points[innerOpen].y + points[innerClose].y - points[open].y - points[close].y) / 2,
+      };
+      const sine = (u, v) => Math.abs(u.x * v.y - u.y * v.x) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
+      const cosine = (u, v) => Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
+      assert.ok(sine(outer, inner) <= 0.05, `5S ${name}: pairs around internal loop ${open + 1}-${close + 1} are parallel`);
+      assert.ok(cosine(outer, axis) <= 0.05, `5S ${name}: arm stays straight through internal loop ${open + 1}-${close + 1}`);
+    });
+
+    // The junction is compact: no bare backbone line longer than about three steps.
+    const longest = Math.max(
+      ...points.slice(0, -1).map((point, index) => Math.hypot(point.x - points[index + 1].x, point.y - points[index + 1].y)),
+    );
+    const spacing = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    assert.ok(longest <= spacing * 3.8, `5S ${name}: longest backbone step is ${(longest / spacing).toFixed(1)} steps`);
+  });
+}
+
+{
+  // 5.8S: where the free strand changes direction the corner is rounded,
+  // so no single step turns sharply.
+  const strand = window58.nucleotides;
+  for (let index = 1; index < 39; index += 1) {
+    const before = Math.atan2(strand[index].y - strand[index - 1].y, strand[index].x - strand[index - 1].x);
+    const after = Math.atan2(strand[index + 1].y - strand[index].y, strand[index + 1].x - strand[index].x);
+    const turn = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) * (180 / Math.PI);
+    assert.ok(turn <= 24, `5.8S 5 prime strand turns ${turn.toFixed(0)} degrees at position ${index + 1}`);
+  }
 }
 
 console.log("structure layout tests passed");

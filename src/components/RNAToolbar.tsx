@@ -1,220 +1,243 @@
-import type { ChangeEvent, RefObject } from "react";
-
 import type { RnaProject, RnaTemplate } from "@/lib/types";
+
+type ToggleKey =
+  | "showPositionNumbers"
+  | "showOnlyModifiedPositions"
+  | "showSprinzlOverlay"
+  | "runSprinzlValidation"
+  | "showStemLines";
 
 type RNAToolbarProps = {
   project: RnaProject;
   templates: RnaTemplate[];
   sequenceText: string;
+  sequenceError: string | null;
   secondaryStructureText: string;
   transparentPng: boolean;
-  projectInputRef: RefObject<HTMLInputElement | null>;
-  templateInputRef: RefObject<HTMLInputElement | null>;
-  onTitleChange: (value: string) => void;
+  /** Length of the built-in reference sequence when the preset has one and the input does not fit. */
+  referenceSequenceLength: number | null;
   onTemplateChange: (value: string) => void;
   onMoleculeTypeChange: (value: RnaProject["moleculeType"]) => void;
   onSequenceChange: (value: string) => void;
+  onLoadReferenceSequence: () => void;
   onSecondaryStructureChange: (value: string) => void;
   onApplySecondaryStructure: () => void;
   onReapplyLayout: () => void;
-  onToggleSetting: (
-    key:
-      | "showPositionNumbers"
-      | "showOnlyModifiedPositions"
-      | "showSprinzlOverlay"
-      | "runSprinzlValidation"
-      | "showStemLines",
-    value: boolean,
-  ) => void;
+  onToggleSetting: (key: ToggleKey, value: boolean) => void;
   onThemeChange: (value: RnaProject["settings"]["theme"]) => void;
-  onFontSettingChange: (
-    key: "nucleotideFontSize" | "numberFontSize",
-    value: number,
-  ) => void;
-  onExportProject: () => void;
-  onExportSvg: () => void;
-  onExportPng: () => void;
+  onFontSettingChange: (key: "nucleotideFontSize" | "numberFontSize", value: number) => void;
   onTransparentPngChange: (value: boolean) => void;
-  onProjectFileSelected: (event: ChangeEvent<HTMLInputElement>) => void;
-  onTemplateFileSelected: (event: ChangeEvent<HTMLInputElement>) => void;
+  onOpenDictionary: () => void;
 };
+
+const THEMES: Array<{ value: RnaProject["settings"]["theme"]; label: string }> = [
+  { value: "light", label: "Light" },
+  { value: "publication", label: "Publication" },
+  { value: "bubble", label: "Bubble" },
+];
 
 export function RNAToolbar({
   project,
   templates,
   sequenceText,
+  sequenceError,
   secondaryStructureText,
   transparentPng,
-  projectInputRef,
-  templateInputRef,
-  onTitleChange,
+  referenceSequenceLength,
   onTemplateChange,
   onMoleculeTypeChange,
   onSequenceChange,
+  onLoadReferenceSequence,
   onSecondaryStructureChange,
   onApplySecondaryStructure,
   onReapplyLayout,
   onToggleSetting,
   onThemeChange,
   onFontSettingChange,
-  onExportProject,
-  onExportSvg,
-  onExportPng,
   onTransparentPngChange,
-  onProjectFileSelected,
-  onTemplateFileSelected,
+  onOpenDictionary,
 }: RNAToolbarProps) {
+  const isTrnaCloverleaf = project.templateId === "trna_classic";
+  const warnings = project.mappingWarnings ?? [];
+
   return (
-    <aside className="toolbar-panel">
-      <section className="panel">
-        <div className="section-heading">
-          <h2>Project</h2>
+    <aside className="sidebar sidebar-left" aria-label="Structure and display settings">
+      <section className="group">
+        <div className="group-heading">
+          <h2>Structure</h2>
+        </div>
+
+        <div className="field-grid">
+          <label className="field full-span">
+            <span>Layout</span>
+            <select
+              value={project.templateId}
+              onChange={(event) => onTemplateChange(event.target.value)}
+            >
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field full-span">
+            <span>Molecule type</span>
+            <select
+              value={project.moleculeType}
+              onChange={(event) =>
+                onMoleculeTypeChange(event.target.value as RnaProject["moleculeType"])
+              }
+            >
+              <option value="tRNA">tRNA</option>
+              <option value="mRNA">mRNA</option>
+              <option value="rRNA">rRNA</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
         </div>
 
         <label className="field">
-          <span>Title</span>
-          <input value={project.title} onChange={(event) => onTitleChange(event.target.value)} />
+          <span className="field-label-row">
+            Sequence
+            <span className="count">{project.sequence.length} nt</span>
+          </span>
+          <textarea
+            className="mono sequence-input"
+            value={sequenceText}
+            onChange={(event) => onSequenceChange(event.target.value)}
+            rows={6}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            aria-invalid={sequenceError ? true : undefined}
+          />
         </label>
-
-        <label className="field">
-          <span>Layout preset</span>
-          <select
-            value={project.templateId}
-            onChange={(event) => onTemplateChange(event.target.value)}
-          >
-            {templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="inline-note">
-          <span>Sequence length: {project.sequence.length}</span>
-          <button type="button" className="ghost-button" onClick={onReapplyLayout}>
-            Rebuild Scaffold
+        {sequenceError ? <p className="notice error">{sequenceError}</p> : null}
+        <p className="hint">
+          5′→3′. Modified residues use the one-letter codes of the lab dictionary, for example D,
+          P, or X.{" "}
+          <button type="button" className="text-link" onClick={onOpenDictionary}>
+            Open dictionary
           </button>
-        </div>
+        </p>
 
-        {project.mappingWarnings && project.mappingWarnings.length > 0 ? (
-          <div className="warning-list">
-            {project.mappingWarnings.map((warning, index) => (
+        {warnings.length > 0 ? (
+          <div className="notice warning">
+            {warnings.map((warning, index) => (
               <p key={`${warning}-${index}`}>{warning}</p>
             ))}
+            {referenceSequenceLength ? (
+              <button type="button" className="button" onClick={onLoadReferenceSequence}>
+                Load the {referenceSequenceLength}-nt reference sequence
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        <label className="field">
-          <span>Molecule Type</span>
-          <select
-            value={project.moleculeType}
-            onChange={(event) =>
-              onMoleculeTypeChange(event.target.value as RnaProject["moleculeType"])
-            }
-          >
-            <option value="tRNA">tRNA</option>
-            <option value="mRNA">mRNA</option>
-            <option value="rRNA">rRNA</option>
-            <option value="custom">custom</option>
-          </select>
-        </label>
+        <button type="button" className="button block" onClick={onReapplyLayout}>
+          Rebuild layout from sequence
+        </button>
+        <p className="hint">Discards manual moves and redraws the scaffold.</p>
 
-        <label className="field">
-          <span>Sequence</span>
-          <textarea
-            value={sequenceText}
-            onChange={(event) => onSequenceChange(event.target.value)}
-            rows={8}
-          />
-          <small>
-            Paste the explicit sequence you want to draw. The canvas does not infer missing
-            Sprinzl positions by default; turn on position numbers only when you are checking a
-            mapping.
-          </small>
-        </label>
-
-        <label className="field">
-          <span>tRNA secondary structure</span>
-          <textarea
-            value={secondaryStructureText}
-            onChange={(event) => onSecondaryStructureChange(event.target.value)}
-            rows={4}
-            placeholder="((((....))))...."
-          />
-          <small>
-            Optional tRNAscan-SE / gtRNAdb-style dot-bracket. Leave blank to use the standard
-            Sprinzl stem pairs.
-          </small>
-          <button type="button" className="ghost-button" onClick={onApplySecondaryStructure}>
-            Use secondary structure
-          </button>
-        </label>
+        {isTrnaCloverleaf ? (
+          <details className="disclosure">
+            <summary>Secondary structure (dot-bracket)</summary>
+            <textarea
+              className="mono"
+              value={secondaryStructureText}
+              onChange={(event) => onSecondaryStructureChange(event.target.value)}
+              rows={3}
+              spellCheck={false}
+              placeholder="((((....))))...."
+              aria-label="tRNA secondary structure in dot-bracket notation"
+            />
+            <p className="hint">
+              Optional. Paste the tRNAscan-SE / GtRNAdb structure for this gene. Left blank, the
+              standard Sprinzl stem pairs are used.
+            </p>
+            <button
+              type="button"
+              className="button block"
+              onClick={onApplySecondaryStructure}
+              disabled={!secondaryStructureText.trim()}
+            >
+              Apply structure
+            </button>
+          </details>
+        ) : null}
       </section>
 
-      <section className="panel">
-        <div className="section-heading">
+      <section className="group">
+        <div className="group-heading">
           <h2>Display</h2>
         </div>
 
-        <label className="toggle-field">
+        <div className="field">
+          <span>Figure style</span>
+          <div className="segmented" role="group" aria-label="Figure style">
+            {THEMES.map((theme) => (
+              <button
+                key={theme.value}
+                type="button"
+                className={project.settings.theme === theme.value ? "active" : ""}
+                aria-pressed={project.settings.theme === theme.value}
+                onClick={() => onThemeChange(theme.value)}
+              >
+                {theme.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="switch-row">
+          <span>Pair lines</span>
           <input
             type="checkbox"
-            checked={project.settings.showPositionNumbers}
-            onChange={(event) =>
-              onToggleSetting("showPositionNumbers", event.target.checked)
-            }
+            className="switch"
+            checked={project.settings.showStemLines}
+            onChange={(event) => onToggleSetting("showStemLines", event.target.checked)}
           />
-          <span>Show positions</span>
         </label>
 
-        <label className="toggle-field">
+        <label className="switch-row">
+          <span>Position numbers</span>
           <input
             type="checkbox"
+            className="switch"
+            checked={project.settings.showPositionNumbers}
+            onChange={(event) => onToggleSetting("showPositionNumbers", event.target.checked)}
+          />
+        </label>
+
+        <label className="switch-row">
+          <span>Numbers on modified positions</span>
+          <input
+            type="checkbox"
+            className="switch"
             checked={Boolean(project.settings.showOnlyModifiedPositions)}
             onChange={(event) =>
               onToggleSetting("showOnlyModifiedPositions", event.target.checked)
             }
           />
-          <span>Show modified positions</span>
         </label>
 
-        <label className="toggle-field">
+        <label className="switch-row">
+          <span>Empty reference positions</span>
           <input
             type="checkbox"
+            className="switch"
             checked={Boolean(project.settings.showSprinzlOverlay)}
-            onChange={(event) =>
-              onToggleSetting("showSprinzlOverlay", event.target.checked)
-            }
+            onChange={(event) => onToggleSetting("showSprinzlOverlay", event.target.checked)}
           />
-          <span>Reference positions</span>
         </label>
 
-        <label className="toggle-field">
-          <input
-            type="checkbox"
-            checked={project.settings.showStemLines}
-            onChange={(event) => onToggleSetting("showStemLines", event.target.checked)}
-          />
-          <span>Show pairing</span>
-        </label>
-
-        <label className="field">
-          <span>Theme</span>
-          <select
-            value={project.settings.theme}
-            onChange={(event) =>
-              onThemeChange(event.target.value as RnaProject["settings"]["theme"])
-            }
-          >
-            <option value="light">Light</option>
-            <option value="publication">Publication</option>
-            <option value="bubble">Bubble</option>
-          </select>
-        </label>
-
-        <label className="field">
-          <span>Nucleotide font size</span>
+        <label className="field slider-field">
+          <span className="field-label-row">
+            Base size
+            <span className="count">{project.settings.nucleotideFontSize}</span>
+          </span>
           <input
             type="range"
             min="12"
@@ -226,66 +249,34 @@ export function RNAToolbar({
           />
         </label>
 
-        <label className="field">
-          <span>Number font size</span>
+        <label className="field slider-field">
+          <span className="field-label-row">
+            Number size
+            <span className="count">{project.settings.numberFontSize}</span>
+          </span>
           <input
             type="range"
             min="8"
             max="18"
             value={project.settings.numberFontSize}
-            onChange={(event) =>
-              onFontSettingChange("numberFontSize", Number(event.target.value))
-            }
+            onChange={(event) => onFontSettingChange("numberFontSize", Number(event.target.value))}
           />
         </label>
       </section>
 
-      <section className="panel">
-        <div className="section-heading">
-          <h2>Import / Export</h2>
+      <section className="group">
+        <div className="group-heading">
+          <h2>Export options</h2>
         </div>
-
-        <div className="button-grid">
-          <button type="button" onClick={() => projectInputRef.current?.click()}>
-            Import Project JSON
-          </button>
-          <button type="button" onClick={onExportProject}>
-            Export JSON
-          </button>
-          <button type="button" onClick={() => templateInputRef.current?.click()}>
-            Import Template JSON
-          </button>
-          <button type="button" onClick={onExportSvg}>
-            Export SVG
-          </button>
-          <button type="button" onClick={onExportPng}>
-            Export PNG
-          </button>
-        </div>
-
-        <label className="toggle-field">
+        <label className="switch-row">
+          <span>Transparent PNG background</span>
           <input
             type="checkbox"
+            className="switch"
             checked={transparentPng}
             onChange={(event) => onTransparentPngChange(event.target.checked)}
           />
-          <span>Transparent PNG background</span>
         </label>
-
-        <input
-          ref={projectInputRef}
-          type="file"
-          accept="application/json"
-          className="hidden-input"
-          onChange={onProjectFileSelected}
-        />
-        <input
-          ref={templateInputRef}
-          type="file"
-          accept="application/json"
-          className="hidden-input"
-          onChange={onTemplateFileSelected}
-        />
       </section>
     </aside>
   );
