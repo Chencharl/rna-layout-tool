@@ -168,7 +168,8 @@ function classifyRegions(partner: Array<number | null>): Array<Rrna5STemplateRow
  * Arrangement of the 5S figure, following the lab's reference drawing:
  * helix I stands at the top with both ends pointing up (5′ strand on the
  * right), the helix II/III arm leaves the junction to the right, and the
- * helix IV/V arm continues straight down, coaxial with helix I.
+ * helix IV/V arm continues straight down, coaxial with helix I. Internal
+ * loops are not drawn as circles here.
  */
 function buildLayoutGuide(partner: Array<number | null>): RadialGuide {
   // The junction is closed by the innermost pair of the terminal helix.
@@ -182,6 +183,8 @@ function buildLayoutGuide(partner: Array<number | null>): RadialGuide {
   }
 
   return {
+    // Internal loops stay stacked ladders with a side bulge, as in the lab's drawing.
+    loopStyle: "stacked",
     exteriorStemAxis: (openIndex) => (openIndex === 0 ? 90 : undefined),
     junctionExits: (closingOpenIndex) => (closingOpenIndex === junctionOpen ? [90, 180] : undefined),
   };

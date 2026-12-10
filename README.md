@@ -57,7 +57,7 @@ The 5S pairing is taken from a published reference and is not predicted by the t
 - Sequence: human 5S rRNA, positions 1-120 (GenBank X71804.1, the human entry in the Rfam RF00001 seed alignment).
 - Structure: the Rfam RF00001 consensus secondary structure (published structure, PMID 11283358) projected onto that sequence. It has 34 base pairs, 30 Watson-Crick and 4 G·U on the human sequence, with helix I pairing 1-9 with 110-118.
 
-The figure follows the lab's reference drawing. Helix I stands upright at the top with both ends pointing up, the 5′ strand on the right. The helix II/III arm leaves the junction to the right and stays horizontal; the helix IV/V arm continues straight down, in line with helix I. Every loop is drawn round: a hairpin loop is a circle through the last pair of its helix, and an internal loop is a circle on which the two helices are parallel chords, so each arm stays straight while both strands bow outward. A bulge on one strand leaves the helix stacked. The three-way junction is kept as small as the fixed arm directions allow.
+The figure follows the lab's reference drawing. Helix I stands upright at the top with both ends pointing up, the 5′ strand on the right. The helix II/III arm leaves the junction to the right and stays horizontal; the helix IV/V arm continues straight down, in line with helix I. Hairpin loops are circles through the last pair of their helix. Internal loops are not drawn as circles: the shorter strand continues the helix as a ladder and the longer strand bows out beside it, so each arm reads as one straight stack, as in the reference drawing.
 
 | Publication | Bubble |
 | --- | --- |
@@ -122,7 +122,7 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets generate their coordinates from the template's pairing and a small set of layout directions taken from the lab's reference drawings (which way each strand and helix runs). Stacked pairs are ladders, hairpin and internal loops are circles, and the unpaired strands are drawn as lines with rounded corners. The text themes use tighter spacing; the Bubble theme uses the same arrangement with room for one circle per base. Entering or leaving Bubble on an rRNA preset rebuilds the scaffold, so manual drags made in the other arrangement are not carried across.
+The 5S and 5.8S presets generate their coordinates from the template's pairing and a small set of layout directions taken from the lab's reference drawings (which way each strand and helix runs). Stacked pairs are ladders, hairpin loops are circles, and the unpaired strands are drawn as lines with rounded corners. Internal loops are stacked ladders with a side bulge in the 5S figure and circles in the 5.8S figure. The text themes use tighter spacing; the Bubble theme uses the same arrangement with room for one circle per base. Entering or leaving Bubble on an rRNA preset rebuilds the scaffold, so manual drags made in the other arrangement are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 

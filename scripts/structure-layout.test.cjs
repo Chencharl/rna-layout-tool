@@ -1488,7 +1488,8 @@ function assertOnOneCircle(points, tolerance, message) {
 }
 
 {
-  // rRNA: every internal loop of the 5S figure is one circle, in both spacings.
+  // 5S: internal loops are stacked ladders with a side bulge, as in the lab's
+  // drawing, not circles. Checked in both spacings.
   const partner = [];
   const stack = [];
   RRNA_5S_REFERENCE_STRUCTURE.split("").forEach((symbol, index) => {
@@ -1536,12 +1537,9 @@ function assertOnOneCircle(points, tolerance, message) {
     ["text themes", RRNA_5S_TEMPLATE_ROWS.map((row) => ({ x: row.x, y: row.y }))],
     ["Bubble theme", bubble5S],
   ].forEach(([name, points]) => {
+    const spacing = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
     internalLoops.forEach(({ open, innerOpen, innerClose, close }) => {
-      const ring = [];
-      for (let index = open; index <= innerOpen; index += 1) ring.push(points[index]);
-      for (let index = innerClose; index <= close; index += 1) ring.push(points[index]);
-      // Stored coordinates are whole numbers, so allow for rounding.
-      assertOnOneCircle(ring, 2, `5S ${name}: internal loop ${open + 1}-${close + 1}`);
+      const label = `5S ${name}: internal loop ${open + 1}-${close + 1}`;
       // The arm stays straight through the loop: the two pairs are parallel
       // and at right angles to the line that joins their midpoints.
       const outer = { x: points[close].x - points[open].x, y: points[close].y - points[open].y };
@@ -1552,17 +1550,49 @@ function assertOnOneCircle(points, tolerance, message) {
       };
       const sine = (u, v) => Math.abs(u.x * v.y - u.y * v.x) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
       const cosine = (u, v) => Math.abs(u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y));
-      assert.ok(sine(outer, inner) <= 0.05, `5S ${name}: pairs around internal loop ${open + 1}-${close + 1} are parallel`);
-      assert.ok(cosine(outer, axis) <= 0.05, `5S ${name}: arm stays straight through internal loop ${open + 1}-${close + 1}`);
-    });
+      assert.ok(sine(outer, inner) <= 0.05, `${label}: pairs are parallel`);
+      assert.ok(cosine(outer, axis) <= 0.05, `${label}: arm stays straight`);
 
-    // The junction is compact: no bare backbone line longer than about three steps.
-    const longest = Math.max(
-      ...points.slice(0, -1).map((point, index) => Math.hypot(point.x - points[index + 1].x, point.y - points[index + 1].y)),
-    );
-    const spacing = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-    assert.ok(longest <= spacing * 3.8, `5S ${name}: longest backbone step is ${(longest / spacing).toFixed(1)} steps`);
+      // Stacked: the inner pair sits one step past the shorter strand, and that
+      // strand continues the ladder in a straight line at even steps.
+      const before = innerOpen - open - 1;
+      const after = close - innerClose - 1;
+      const shorter = Math.min(before, after);
+      const reach = Math.hypot(axis.x, axis.y);
+      assert.ok(
+        Math.abs(reach - spacing * (shorter + 1)) <= 2,
+        `${label}: inner pair is ${shorter + 1} steps along the arm (${(reach / spacing).toFixed(2)})`,
+      );
+      const ladder = [];
+      if (before <= after) for (let index = open; index <= innerOpen; index += 1) ladder.push(points[index]);
+      if (after <= before) for (let index = innerClose; index <= close; index += 1) ladder.push(points[index]);
+      ladder.slice(0, -1).forEach((point, index) => {
+        const next = ladder[index + 1];
+        // Skip the jump between the two strands of a symmetric loop.
+        if (before === after && index === before + 1) return;
+        const step = { x: next.x - point.x, y: next.y - point.y };
+        assert.ok(sine(step, axis) <= 0.08, `${label}: shorter strand runs straight along the arm`);
+        assert.ok(Math.abs(Math.hypot(step.x, step.y) - spacing) <= 2, `${label}: shorter strand keeps even steps`);
+      });
+    });
   });
+}
+
+{
+  // Without a template guide an internal loop is one circle with both helices
+  // as parallel chords.
+  const structure = "((((..((((....))))....))))";
+  const nodes = structure.split("").map((_, index) => ({ pos: index + 1, base: "A", x: 0, y: 0 }));
+  const stems = [];
+  const stack = [];
+  structure.split("").forEach((symbol, index) => {
+    if (symbol === "(") stack.push(index + 1);
+    if (symbol === ")") stems.push({ from: stack.pop(), to: index + 1 });
+  });
+  const layout = buildRadialLayout(nodes, stems);
+  const at = (pos) => layout.positions.get(pos);
+  // Loop closed by 4-23 and 7-18, with 5-6 and 19-22 unpaired.
+  assertOnOneCircle([4, 5, 6, 7, 18, 19, 20, 21, 22, 23].map(at), 1.5, "round internal loop");
 }
 
 {

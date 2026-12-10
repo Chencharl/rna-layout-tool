@@ -7,7 +7,8 @@ import type { RnaNucleotide, RnaStem } from "./types";
  *   - stacked pairs become ladders,
  *   - hairpin loops are circles through the last pair of their helix,
  *   - an internal loop is a circle too: the two helices are parallel chords of
- *     it, so the arm stays straight and both strands bow outward,
+ *     it, so the arm stays straight and both strands bow outward (a template
+ *     can ask for the stacked form instead, see RadialGuide.loopStyle),
  *   - a bulge on one strand keeps the helix stacked and bows out on that side,
  *   - a junction places its helices on a circle, or at fixed exit angles when
  *     the template supplies them,
@@ -40,6 +41,13 @@ export type RadialGuide = {
    * helix: 90 = the side met first, 180 = straight ahead, 270 = the far side.
    */
   junctionExits?: (closingOpenIndex: number) => number[] | undefined;
+  /**
+   * How a loop with one inner helix is drawn. "round" (default): a circle.
+   * "stacked": the shorter strand continues the helix as a ladder and the
+   * longer strand bows out, and a junction keeps every helix at one distance
+   * from its centre. The 5S figure uses "stacked", as in the lab's drawing.
+   */
+  loopStyle?: "round" | "stacked";
 };
 
 export const RADIAL_SPACING = 30;
@@ -353,6 +361,7 @@ function buildRadialLayoutOnce(
   }
 
   const points: Array<RadialPoint | null> = Array.from({ length: count }, () => null);
+  const stacked = guide?.loopStyle === "stacked";
 
   /**
    * Junction with helices at fixed exit angles. Every helix leaves along its
@@ -412,7 +421,7 @@ function buildRadialLayoutOnce(
     let best: Fit | null = null;
     const limit = pairWidth * 12;
 
-    for (let drop = pairWidth / 2; drop <= limit; drop += JUNCTION_SEARCH_STEP) {
+    for (let drop = pairWidth / 2; !stacked && drop <= limit; drop += JUNCTION_SEARCH_STEP) {
       const centre = add(base, times(direction, drop));
       // The closing helix (its last two pairs) is already in place.
       const placed: RadialPoint[] = [
@@ -568,6 +577,23 @@ function buildRadialLayoutOnce(
       if (shorter === 0) {
         const innerOpen = add(openPoint, times(direction, spacing));
         const innerClose = add(closePoint, times(direction, spacing));
+
+        arcRun(openPoint, innerOpen, before.length, spacing, times(across, -1)).forEach((point, index) => {
+          points[before[index].index] = point;
+        });
+        arcRun(innerClose, closePoint, after.length, spacing, across).forEach((point, index) => {
+          points[after[index].index] = point;
+        });
+        placeLoop(inner.open, inner.close, innerOpen, innerClose, direction);
+        return;
+      }
+
+      // Stacked internal loop: the shorter strand continues the ladder and the
+      // longer strand bows out beside it.
+      if (stacked) {
+        const reach = spacing * (1 + shorter);
+        const innerOpen = add(openPoint, times(direction, reach));
+        const innerClose = add(closePoint, times(direction, reach));
 
         arcRun(openPoint, innerOpen, before.length, spacing, times(across, -1)).forEach((point, index) => {
           points[before[index].index] = point;
