@@ -29,6 +29,9 @@ execFileSync(
     "src/lib/rrna5_8sDiagram.ts",
     "src/lib/rrna5_8s.ts",
     "src/lib/projectTitle.ts",
+    "src/lib/snrna.ts",
+    "src/lib/snrnaDiagrams.ts",
+    "src/lib/viewport.ts",
     "src/lib/modificationDictionary.ts",
     "--outDir",
     outDir,
@@ -1599,6 +1602,224 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const indexByPos = new Map(layout.mappedPositions.map((entry) => [entry.pos, entry.sequenceIndex]));
   const drawn = layout.stems.map((stem) => `${indexByPos.get(stem.from)}-${indexByPos.get(stem.to)}`);
   assert.deepEqual([...drawn].sort(), [...expected].sort(), "tRNA-Phe cloverleaf pairs match the published structure");
+}
+
+// --- One-letter strings keep one token per position ---------------------------
+{
+  const { parseSequenceInput } = require(path.join(outDir, "sequence.js"));
+  const { getRenderableBase } = require(path.join(outDir, "annotations.js"));
+  // Human cytosolic tRNA-Phe as MODOMICS writes it: "?" (m5C) is followed by C.
+  const humanPhe = 'GCCGAAAUALCUC"GDDGGGAGAGCRPPAGABU#AAWAPCUAAAG7DC?CUGGTPCG"UCCCGGGUUUCGGCACCA';
+  const tokens = parseSequenceInput(humanPhe);
+  assert.equal(tokens.length, 76, "76 characters give 76 positions");
+  assert.deepEqual(tokens, humanPhe.split(""), "no two characters are merged into one position");
+  assert.equal(tokens.map((token) => getRenderableBase(token)).join(""), "GCCGAAAUAGCUCAGUUGGGAGAGCGUUAGACUGAAGAUCUAAAGGUCCCUGGUUCGAUCCCGGGUUUCGGCACCA");
+  // Names of more than one letter are still read in an unseparated string...
+  assert.deepEqual(parseSequenceInput("m1AGCU"), ["m1A", "G", "C", "U"]);
+  // ...and the left-out name is still accepted when it is set apart.
+  assert.deepEqual(parseSequenceInput("G ?C U"), ["G", "?C", "U"]);
+  const layout = buildSprinzlTRnaLayout(tokens);
+  assert.equal(layout.unassignedExtraBases.length, 0, "every base of the 76-nt tRNA has a place");
+  // The pairs drawn are those of the published structure of the gene
+  // (RNAcentral URS000029CCC5, human tRNA-Phe-GAA-1, GtRNAdb template E_Phe).
+  const published = "(((((((..((((........)))).(((((.......))))).....(((((.......)))))))))))).";
+  const expected = [];
+  const open = [];
+  published.split("").forEach((symbol, index) => {
+    if (symbol === "(") open.push(index + 1);
+    if (symbol === ")") expected.push(`${open.pop()}-${index + 1}`);
+  });
+  const indexByPos = new Map(layout.mappedPositions.map((entry) => [entry.pos, entry.sequenceIndex]));
+  const drawn = layout.stems.map((stem) => `${indexByPos.get(stem.from)}-${indexByPos.get(stem.to)}`);
+  assert.deepEqual([...drawn].sort(), [...expected].sort(), "human tRNA-Phe cloverleaf pairs match the published structure");
+}
+
+// --- snRNA / snoRNA presets: the published RNAcentral diagrams -----------------
+{
+  const { SNRNA_DIAGRAMS } = require(path.join(outDir, "snrnaDiagrams.js"));
+  const { buildSnrnaLayout, SNRNA_TEXT_SPACING } = require(path.join(outDir, "snrna.js"));
+  const {
+    usesPublishedDiagram,
+    findReferencePreset,
+    fitCanvasToFigure,
+    DEFAULT_CANVAS,
+  } = require(path.join(outDir, "templates.js"));
+  const { getStructureLabel } = require(path.join(outDir, "projectTitle.js"));
+
+  // Length, pair count and pair types of each published structure on the human sequence.
+  const expected = {
+    snrna_u1: { length: 164, pairs: 45, wobble: 5 },
+    snrna_u2: { length: 188, pairs: 41, wobble: 3 },
+    snrna_u4: { length: 144, pairs: 21, wobble: 1 },
+    snrna_u5: { length: 116, pairs: 30, wobble: 2 },
+    snrna_u6: { length: 106, pairs: 5, wobble: 0 },
+    snorna_u8: { length: 136, pairs: 24, wobble: 2 },
+  };
+  assert.deepEqual(SNRNA_DIAGRAMS.map((diagram) => diagram.id), Object.keys(expected), "six snRNA / snoRNA presets");
+
+  SNRNA_DIAGRAMS.forEach((diagram) => {
+    const want = expected[diagram.id];
+    const template = getTemplateById(diagram.id, BUILTIN_TEMPLATES);
+    assert.ok(template, `${diagram.label}: preset is offered`);
+    assert.equal(template.moleculeType, "snRNA");
+    assert.ok(usesPublishedDiagram(diagram.id), `${diagram.label}: uses a published diagram`);
+    assert.equal(getStructureLabel(template), diagram.label, `${diagram.label}: title label`);
+    assert.equal(diagram.sequence.length, want.length, `${diagram.label}: reference length`);
+    assert.equal(diagram.structure.length, want.length, `${diagram.label}: structure length`);
+    assert.equal(diagram.coordinates.length, want.length, `${diagram.label}: one position per base`);
+    assert.match(diagram.sequence, /^[ACGU]+$/, `${diagram.label}: plain RNA sequence`);
+    assert.match(diagram.rnacentral, /^URS[0-9A-F]{10}$/, `${diagram.label}: RNAcentral id`);
+
+    const sequence = diagram.sequence.split("");
+    const text = buildSnrnaLayout(diagram, sequence);
+    const bubble = buildSnrnaLayout(diagram, sequence, DIAGRAM_BUBBLE_SPACING);
+    assert.equal(text.nucleotides.length, want.length);
+    assert.equal(text.warnings.length, 0, `${diagram.label}: reference sequence fits without warnings`);
+    assert.equal(text.stems.length, want.pairs, `${diagram.label}: pair count of the published structure`);
+    assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, want.wobble, `${diagram.label}: G-U pairs`);
+    assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, `${diagram.label}: no non-canonical pair`);
+    assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
+
+    // Pairs drawn are exactly those of the published dot-bracket string.
+    const stack = [];
+    const pairs = [];
+    diagram.structure.split("").forEach((symbol, index) => {
+      if (symbol === "(") {
+        stack.push(index + 1);
+      } else if (symbol === ")") {
+        pairs.push(`${stack.pop()}-${index + 1}`);
+      } else {
+        assert.equal(symbol, ".", `${diagram.label}: only nested pairs`);
+      }
+    });
+    assert.equal(stack.length, 0, `${diagram.label}: balanced structure`);
+    assert.deepEqual(text.stems.map((stem) => `${stem.from}-${stem.to}`).sort(), pairs.sort());
+
+    // Every base sits where the published drawing puts it, in both sizes.
+    assertIsPublishedDrawing(`${diagram.label} text themes`, text.nucleotides, diagram.coordinates, SNRNA_TEXT_SPACING);
+    assertIsPublishedDrawing(`${diagram.label} Bubble theme`, bubble.nucleotides, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+
+    [
+      ["text", text, 10],
+      ["Bubble", bubble, 12],
+    ].forEach(([name, layout, margin]) => {
+      layout.nucleotides.forEach((node) => {
+        assert.ok(node.x >= margin && node.x <= layout.recommendedCanvasWidth - margin, `${diagram.label} ${name}: x inside canvas`);
+        assert.ok(node.y >= margin && node.y <= layout.recommendedCanvasHeight - margin, `${diagram.label} ${name}: y inside canvas`);
+      });
+    });
+
+    // Bubble theme: one readable circle per base, and none overlapping once drawn.
+    const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+    assert.ok(radius >= 12, `${diagram.label}: bubble radius ${radius.toFixed(1)} is readable`);
+    const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+    const drawn = bubble.nucleotides.map((node) => spread.get(node.pos));
+    for (let left = 0; left < drawn.length; left += 1) {
+      for (let right = left + 1; right < drawn.length; right += 1) {
+        const distance = Math.hypot(drawn[left].x - drawn[right].x, drawn[left].y - drawn[right].y);
+        assert.ok(distance >= radius * 2, `${diagram.label}: bubbles ${left + 1} and ${right + 1} overlap on the canvas`);
+      }
+    }
+    // Nudged bases stay close to their published place.
+    bubble.nucleotides.forEach((node, index) => {
+      const moved = Math.hypot(node.x - drawn[index].x, node.y - drawn[index].y);
+      assert.ok(moved <= DIAGRAM_BUBBLE_SPACING, `${diagram.label}: base ${node.pos} is drawn ${moved.toFixed(1)} px from its published place`);
+    });
+
+    // A sequence of another length shows the reference on the same drawing.
+    const short = buildSnrnaLayout(diagram, sequence.slice(0, 50));
+    assert.equal(short.nucleotides.length, want.length);
+    assert.equal(short.warnings.length, 1, `${diagram.label}: length mismatch is reported`);
+    assert.ok(short.nucleotides.every((node) => node.status === "inferred"));
+
+    // The reference sequence is recognised, with T for U and with modified residues.
+    assert.equal(findReferencePreset(sequence), diagram.id, `${diagram.label}: reference is recognised`);
+    assert.equal(findReferencePreset(diagram.sequence.replace(/U/g, "T").split("")), diagram.id);
+
+    // Through the editor path: preset switch and sequence edit give the same figure.
+    const base = createDefaultProject();
+    const remapped = remapProjectToTemplate({ ...base, sequence }, template);
+    const synced = syncProjectToSequence(remapped, sequence, template);
+    assert.equal(remapped.moleculeType, "snRNA");
+    assert.equal(remapped.renderMode, "published_diagram_template");
+    assert.deepEqual(
+      synced.nucleotides.map((node) => [node.x, node.y]),
+      remapped.nucleotides.map((node) => [node.x, node.y]),
+      `${diagram.label}: editing the sequence does not move the figure`,
+    );
+    assert.ok(remapped.settings.canvasWidth >= Math.max(...remapped.nucleotides.map((node) => node.x)) + 60, `${diagram.label}: canvas holds the figure`);
+    assert.ok(remapped.settings.canvasHeight >= Math.max(...remapped.nucleotides.map((node) => node.y)) + 60);
+    // The canvas has the shape of the figure: the same margin on every side.
+    const minX = Math.min(...remapped.nucleotides.map((node) => node.x));
+    const minY = Math.min(...remapped.nucleotides.map((node) => node.y));
+    const maxX = Math.max(...remapped.nucleotides.map((node) => node.x));
+    const maxY = Math.max(...remapped.nucleotides.map((node) => node.y));
+    assert.ok(Math.abs(minX - (remapped.settings.canvasWidth - maxX)) <= 1, `${diagram.label}: figure is centred across`);
+    assert.ok(Math.abs(minY - (remapped.settings.canvasHeight - maxY)) <= 1, `${diagram.label}: figure is centred down`);
+    assert.ok(minX >= 69 && minX <= 71 && minY >= 69 && minY <= 71, `${diagram.label}: canvas is the figure plus its margin`);
+  });
+
+  assert.equal(findReferencePreset(human5S.split("")), "rrna_5s_secondary_structure");
+  assert.equal(findReferencePreset(RRNA_5_8S_REFERENCE_SEQUENCE.split("")), "rrna_5_8s_secondary_structure");
+  assert.equal(findReferencePreset(createDefaultProject().sequence), undefined, "a tRNA is not mistaken for a preset reference");
+
+  // --- Canvas size depends on the figure only --------------------------------
+  const start = createDefaultProject();
+  assert.equal(start.settings.canvasWidth, DEFAULT_CANVAS.width);
+  assert.equal(start.settings.canvasHeight, DEFAULT_CANVAS.height);
+  const u2 = getTemplateById("snrna_u2", BUILTIN_TEMPLATES);
+  const u2Sequence = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u2").sequence.split("");
+  const wide = remapProjectToTemplate({ ...start, sequence: u2Sequence }, u2);
+  assert.ok(wide.settings.canvasWidth > DEFAULT_CANVAS.width, "a wide figure widens the canvas");
+  // Going back to a small figure gives back the default canvas: no leftover size.
+  const trna = getTemplateById("trna_classic", BUILTIN_TEMPLATES);
+  const back = remapProjectToTemplate({ ...wide, sequence: start.sequence }, trna);
+  assert.equal(back.settings.canvasWidth, DEFAULT_CANVAS.width, "the canvas does not stay enlarged");
+  assert.equal(back.settings.canvasHeight, DEFAULT_CANVAS.height);
+  assert.deepEqual(
+    back.nucleotides.map((node) => [node.x, node.y]),
+    start.nucleotides.map((node) => [node.x, node.y]),
+    "the same sequence gives the same figure whatever was drawn before",
+  );
+  // Bubble and text sizes of one preset each get their own canvas, both ways.
+  const wideBubble = remapProjectToTemplate({ ...wide, settings: { ...wide.settings, theme: "bubble" } }, u2);
+  const wideAgain = remapProjectToTemplate({ ...wideBubble, settings: { ...wideBubble.settings, theme: "publication" } }, u2);
+  assert.ok(wideBubble.settings.canvasWidth > wide.settings.canvasWidth);
+  assert.equal(wideAgain.settings.canvasWidth, wide.settings.canvasWidth, "leaving Bubble restores the text canvas");
+  assert.deepEqual(wideAgain.nucleotides.map((node) => [node.x, node.y]), wide.nucleotides.map((node) => [node.x, node.y]));
+  // A long strand on a generic preset no longer runs off the canvas.
+  const linear = getTemplateById("linear_generic", BUILTIN_TEMPLATES);
+  const longStrand = remapProjectToTemplate({ ...start, sequence: Array.from({ length: 900 }, () => "A") }, linear);
+  assert.ok(longStrand.settings.canvasHeight >= Math.max(...longStrand.nucleotides.map((node) => node.y)) + 60, "900 nt fits the canvas");
+  assert.equal(fitCanvasToFigure(longStrand), longStrand, "fitting twice changes nothing");
+
+  // --- Views: the exported framing ignores zoom and pan ----------------------
+  const { getViewportForProject, getViewBox, getFigureViewBox, clampZoom, zoomIn, zoomOut, MIN_ZOOM, MAX_ZOOM } = require(path.join(outDir, "viewport.js"));
+  [start, wide, wideBubble, longStrand].forEach((project) => {
+    const figure = getFigureViewBox(project);
+    const { canvasWidth, canvasHeight } = project.settings;
+    assert.ok(figure.x >= 0 && figure.y >= 0, "figure view starts inside the canvas");
+    assert.ok(figure.x + figure.width <= canvasWidth + 1e-6 && figure.y + figure.height <= canvasHeight + 1e-6, "figure view ends inside the canvas");
+    assert.ok(Math.abs(figure.width / figure.height - canvasWidth / canvasHeight) < 1e-9, "figure view has the shape of the canvas");
+    project.nucleotides.forEach((node) => {
+      assert.ok(node.x >= figure.x + 10 && node.x <= figure.x + figure.width - 10, "every base is inside the figure view (x)");
+      assert.ok(node.y >= figure.y + 10 && node.y <= figure.y + figure.height - 10, "every base is inside the figure view (y)");
+    });
+    // The screen view has the shape of the screen area and still shows what the figure view shows.
+    [0.5, 1, 2.4].forEach((aspect) => {
+      const screen = getViewBox(project, getViewportForProject(project), aspect);
+      assert.ok(Math.abs(screen.width / screen.height - aspect) < 1e-9, "screen view has the shape of the screen area");
+      assert.ok(screen.width >= figure.width - 1e-6 && screen.height >= figure.height - 1e-6, "screen view shows at least the figure view");
+    });
+  });
+  // Zoomed in on a big figure, panning reaches every corner and stops at the edge.
+  const zoomed = { zoom: 4, center: { x: -5000, y: 1e6 } };
+  const corner = getViewBox(wideBubble, zoomed, 1.5);
+  assert.equal(corner.x, 0, "pan stops at the left edge");
+  assert.ok(Math.abs(corner.y + corner.height - wideBubble.settings.canvasHeight) < 1e-6, "pan stops at the bottom edge");
+  assert.equal(clampZoom(100), MAX_ZOOM);
+  assert.equal(clampZoom(0), MIN_ZOOM);
+  assert.ok(Math.abs(zoomOut(zoomIn(1)) - 1) < 1e-9, "zoom in then out returns to the same zoom");
 }
 
 console.log("structure layout tests passed");

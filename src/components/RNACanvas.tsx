@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   BUBBLE_LABEL_FONT_SIZE,
@@ -12,6 +12,8 @@ import {
   spreadOverlappingBubbles,
 } from "@/lib/bubbleStyle";
 import { getDisplayPosition } from "@/lib/numbering";
+import { usesPublishedDiagram } from "@/lib/templates";
+import { clampZoom, getViewBox, zoomIn, zoomOut } from "@/lib/viewport";
 import type { RnaLabel, RnaProject, RnaStem } from "@/lib/types";
 
 type CanvasMode = "move-bases" | "move-labels" | "edit-bonds";
@@ -28,6 +30,7 @@ type RNACanvasProps = {
   zoom: number;
   viewportCenter: { x: number; y: number };
   onZoomChange: (zoom: number) => void;
+  onViewportCenterChange: (center: { x: number; y: number }) => void;
   onFit: () => void;
   mode: CanvasMode;
   selectedPos: number | null;
@@ -160,9 +163,16 @@ function buildLinearPath(points: Array<{ x: number; y: number }>) {
     .join(" ");
 }
 
+/**
+ * Where the 5′ or 3′ mark goes: one step past the end of the strand, in the
+ * direction the strand was running. When a base already sits there (an end
+ * that runs into a loop), the mark is turned around the end, a quarter of a
+ * right angle at a time, to the nearest free side.
+ */
 function getTerminalLabelPosition(
   end: { x: number; y: number },
   neighbor?: { x: number; y: number },
+  others: ReadonlyArray<{ x: number; y: number }> = [],
   distance = 28,
 ) {
   if (!neighbor) {
@@ -172,11 +182,34 @@ function getTerminalLabelPosition(
   const dx = end.x - neighbor.x;
   const dy = end.y - neighbor.y;
   const length = Math.hypot(dx, dy) || 1;
-
-  return {
+  const along = Math.atan2(dy / length, dx / length);
+  // The mark is drawn from its left end on the baseline; this is about its middle.
+  const isFree = (spot: { x: number; y: number }) =>
+    others.every(
+      (other) =>
+        (other.x === end.x && other.y === end.y) ||
+        Math.hypot(other.x - (spot.x + 9), other.y - (spot.y - 6)) >= 20,
+    );
+  const straight = {
     x: end.x + (dx / length) * distance,
     y: end.y + (dy / length) * distance,
   };
+  if (isFree(straight)) {
+    return straight;
+  }
+
+  const turns = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((turn) => (turn * Math.PI) / 8);
+  for (const turn of turns) {
+    const spot = {
+      x: Math.round(end.x + Math.cos(along + turn) * distance),
+      y: Math.round(end.y + Math.sin(along + turn) * distance),
+    };
+    if (isFree(spot)) {
+      return spot;
+    }
+  }
+
+  return straight;
 }
 
 function getRadialLabelPosition(
@@ -324,6 +357,7 @@ export function RNACanvas({
   zoom,
   viewportCenter,
   onZoomChange,
+  onViewportCenterChange,
   onFit,
   mode,
   selectedPos,
@@ -338,16 +372,84 @@ export function RNACanvas({
 }: RNACanvasProps) {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const theme = THEME_STYLES[project.settings.theme];
-  const viewWidth = project.settings.canvasWidth / zoom;
-  const viewHeight = project.settings.canvasHeight / zoom;
-  const viewX = Math.max(
-    0,
-    Math.min(project.settings.canvasWidth - viewWidth, viewportCenter.x - viewWidth / 2),
-  );
-  const viewY = Math.max(
-    0,
-    Math.min(project.settings.canvasHeight - viewHeight, viewportCenter.y - viewHeight / 2),
-  );
+  // Shape of the canvas area on screen, so the view can use all of it.
+  const [screenAspect, setScreenAspect] = useState<number | undefined>(undefined);
+  const [isPanning, setIsPanning] = useState(false);
+  const panRef = useRef<{
+    clientX: number;
+    clientY: number;
+    centerX: number;
+    centerY: number;
+    moved: boolean;
+  } | null>(null);
+  const view = getViewBox(project, { zoom, center: viewportCenter }, screenAspect);
+  const viewCenter = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  // Read by the wheel listener, which is attached once.
+  const viewStateRef = useRef({ zoom, viewCenter, viewWidth: view.width, viewHeight: view.height });
+  const viewCallbacksRef = useRef({ onZoomChange, onViewportCenterChange });
+  useEffect(() => {
+    viewStateRef.current = { zoom, viewCenter, viewWidth: view.width, viewHeight: view.height };
+    viewCallbacksRef.current = { onZoomChange, onViewportCenterChange };
+  });
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) {
+      return;
+    }
+
+    const measure = () => {
+      const { width, height } = svg.getBoundingClientRect();
+      if (width > 0 && height > 0) {
+        setScreenAspect(width / height);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+
+    // Ctrl / Cmd + wheel (and trackpad pinch) zooms about the pointer; a plain
+    // wheel or two-finger scroll pans. Not passive, so the page does not scroll.
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const state = viewStateRef.current;
+      const callbacks = viewCallbacksRef.current;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        return;
+      }
+      const unitsPerPixel = state.viewWidth / rect.width;
+
+      if (event.ctrlKey || event.metaKey) {
+        const nextZoom = clampZoom(state.zoom * Math.exp(-event.deltaY * 0.01));
+        if (nextZoom === state.zoom) {
+          return;
+        }
+        const pointer = {
+          x: state.viewCenter.x + (event.clientX - rect.left - rect.width / 2) * unitsPerPixel,
+          y: state.viewCenter.y + (event.clientY - rect.top - rect.height / 2) * unitsPerPixel,
+        };
+        const ratio = state.zoom / nextZoom;
+        callbacks.onZoomChange(nextZoom);
+        callbacks.onViewportCenterChange({
+          x: pointer.x - (pointer.x - state.viewCenter.x) * ratio,
+          y: pointer.y - (pointer.y - state.viewCenter.y) * ratio,
+        });
+        return;
+      }
+
+      callbacks.onViewportCenterChange({
+        x: state.viewCenter.x + event.deltaX * unitsPerPixel,
+        y: state.viewCenter.y + event.deltaY * unitsPerPixel,
+      });
+    };
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+
+    return () => {
+      observer.disconnect();
+      svg.removeEventListener("wheel", handleWheel);
+    };
+  }, [svgRef]);
   const isBubble = project.settings.theme === "bubble";
   const bubbleRadius = isBubble
     ? getBubbleRadius(project.nucleotides, project.stems)
@@ -366,8 +468,7 @@ export function RNACanvas({
   const isConventionalTRna =
     project.moleculeType === "tRNA" && project.templateId === "trna_classic";
   const isFiveSRrna = project.templateId === "rrna_5s_secondary_structure";
-  const isRrnaTemplate =
-    isFiveSRrna || project.templateId === "rrna_5_8s_secondary_structure";
+  const isRrnaTemplate = usesPublishedDiagram(project.templateId);
   const sequenceOrderedNucleotides = [...canvasNucleotides]
     .filter((nucleotide) => nucleotide.sequenceIndex !== undefined)
     .sort(
@@ -494,10 +595,10 @@ export function RNACanvas({
   const lastNucleotide = backboneSourceNodes.at(-1);
   const previousNucleotide = backboneSourceNodes.at(-2);
   const fivePrimeLabel = firstNucleotide
-    ? getTerminalLabelPosition(firstNucleotide, secondNucleotide)
+    ? getTerminalLabelPosition(firstNucleotide, secondNucleotide, canvasNucleotides)
     : null;
   const threePrimeLabel = lastNucleotide
-    ? getTerminalLabelPosition(lastNucleotide, previousNucleotide)
+    ? getTerminalLabelPosition(lastNucleotide, previousNucleotide, canvasNucleotides)
     : null;
   // The 5′ and 3′ marks are drawn at a fixed spot; position labels keep off them.
   const terminalLabelBoxes = [fivePrimeLabel, threePrimeLabel].flatMap((label) =>
@@ -528,7 +629,40 @@ export function RNACanvas({
     return { x: point.x, y: point.y };
   }
 
+  function handleCanvasMouseDown(event: React.MouseEvent<SVGSVGElement>) {
+    // A press on empty canvas starts a pan; bases and labels stop the event first.
+    const target = event.target as Element;
+    if (event.button !== 0 || (target !== event.currentTarget && !target.hasAttribute("data-canvas-background"))) {
+      return;
+    }
+
+    panRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      centerX: viewCenter.x,
+      centerY: viewCenter.y,
+      moved: false,
+    };
+    setIsPanning(true);
+  }
+
   function handleMouseMove(event: React.MouseEvent<SVGSVGElement>) {
+    const pan = panRef.current;
+    if (pan) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const unitsPerPixel = rect.width > 0 ? view.width / rect.width : 1;
+      const dx = event.clientX - pan.clientX;
+      const dy = event.clientY - pan.clientY;
+      if (Math.hypot(dx, dy) > 3) {
+        pan.moved = true;
+      }
+      onViewportCenterChange({
+        x: pan.centerX - dx * unitsPerPixel,
+        y: pan.centerY - dy * unitsPerPixel,
+      });
+      return;
+    }
+
     if (!dragState) {
       return;
     }
@@ -551,6 +685,12 @@ export function RNACanvas({
 
   function handleMouseUp() {
     setDragState(null);
+    setIsPanning(false);
+    // The pan record is cleared after the click that follows, so that click
+    // can tell a pan from a plain click on empty canvas.
+    window.setTimeout(() => {
+      panRef.current = null;
+    }, 0);
   }
 
   function handleLabelMouseDown(
@@ -609,6 +749,9 @@ export function RNACanvas({
     if (target !== event.currentTarget && !target.hasAttribute("data-canvas-background")) {
       return;
     }
+    if (panRef.current?.moved) {
+      return;
+    }
 
     onSelectPos(null);
   }
@@ -634,7 +777,7 @@ export function RNACanvas({
             type="button"
             className="button icon"
             aria-label="Zoom out"
-            onClick={() => onZoomChange(Math.max(zoom - 0.2, 0.4))}
+            onClick={() => onZoomChange(zoomOut(zoom))}
           >
             −
           </button>
@@ -643,7 +786,7 @@ export function RNACanvas({
             type="button"
             className="button icon"
             aria-label="Zoom in"
-            onClick={() => onZoomChange(Math.min(zoom + 0.2, 3))}
+            onClick={() => onZoomChange(zoomIn(zoom))}
           >
             +
           </button>
@@ -655,10 +798,12 @@ export function RNACanvas({
       <div className="canvas-shell">
         <svg
           ref={svgRef}
-          viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
+          viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
           width="100%"
           height="100%"
+          style={{ cursor: isPanning ? "grabbing" : "grab" }}
           onClick={handleCanvasClick}
+          onMouseDown={handleCanvasMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}

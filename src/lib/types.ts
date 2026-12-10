@@ -1,4 +1,4 @@
-export type MoleculeType = "tRNA" | "mRNA" | "rRNA" | "custom";
+export type MoleculeType = "tRNA" | "mRNA" | "rRNA" | "snRNA" | "custom";
 export type NumberingMode = "raw" | "trna_standard";
 export type StemStyle = "line" | "dashed";
 export type EditorTheme = "light" | "publication" | "bubble";
@@ -51,6 +51,7 @@ export type RnaRenderMode =
   | "long_variable_arm"
   | "rrna_5s_template"
   | "rrna_5_8s_template"
+  | "published_diagram_template"
   | "structure_constrained_mode"
   | "atypical_mode";
 

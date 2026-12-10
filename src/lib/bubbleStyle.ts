@@ -20,6 +20,13 @@ export const BUBBLE_MAX_RADIUS = 14;
 export const BUBBLE_MIN_RADIUS = 7;
 export const BUBBLE_GAP = 3;
 export const BUBBLE_LABEL_FONT_SIZE = 12;
+/**
+ * A base counts as squeezed when every bubble overlapping it is a paired one
+ * (those never move) and they sit on opposite sides of it, on one line: their
+ * directions then add up to less than this share of their number (0.15 is
+ * about 17 degrees off a straight line for two).
+ */
+const SQUEEZED_DIRECTION_SHARE = 0.15;
 
 const ANTICODON_LABELS = new Set(["34", "35", "36"]);
 
@@ -78,6 +85,7 @@ export function spreadOverlappingBubbles(
   const free = drawable.filter((nucleotide) => !paired.has(nucleotide.pos)).map((nucleotide) => nucleotide.pos);
   const all = drawable.map((nucleotide) => nucleotide.pos);
   const required = radius * 2 + gap;
+  const escapeSide = new Map<number, BubblePoint>();
 
   for (let iteration = 0; iteration < 200; iteration += 1) {
     let moved = false;
@@ -86,6 +94,66 @@ export function spreadOverlappingBubbles(
       const current = positions.get(pos);
       if (!current) {
         return;
+      }
+
+      // A base squeezed between two paired bases on one line (a bulge drawn
+      // inside a helix) is pushed back and forth along that line and never
+      // gets free. Once that is seen, the base
+      // is also moved sideways, to the side with fewer bases (the outside of a
+      // helix), and keeps that side until it no longer overlaps anything.
+      let netX = 0;
+      let netY = 0;
+      let overlapping = 0;
+      let onlyFixed = true;
+      let total = 0;
+      let axisX = 0;
+      let axisY = 0;
+      let nearX = 0;
+      let nearY = 0;
+      let nearCount = 0;
+      all.forEach((otherPos) => {
+        const other = otherPos === pos ? undefined : positions.get(otherPos);
+        if (!other) {
+          return;
+        }
+        const dx = current.x - other.x;
+        const dy = current.y - other.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < required * 3) {
+          nearX += other.x;
+          nearY += other.y;
+          nearCount += 1;
+        }
+        if (distance >= required || distance < 0.01) {
+          return;
+        }
+        const overlap = required - distance;
+        netX += dx / distance;
+        netY += dy / distance;
+        overlapping += 1;
+        onlyFixed = onlyFixed && paired.has(otherPos);
+        if (total === 0) {
+          axisX = dx / distance;
+          axisY = dy / distance;
+        }
+        total += overlap;
+      });
+      let side = escapeSide.get(pos);
+      if (!side && onlyFixed && overlapping >= 2 && Math.hypot(netX, netY) < overlapping * SQUEEZED_DIRECTION_SHARE) {
+        let sideX = -axisY;
+        let sideY = axisX;
+        const facing = sideX * (current.x - nearX / nearCount) + sideY * (current.y - nearY / nearCount);
+        if (facing < 0 || (facing === 0 && (sideX < 0 || (sideX === 0 && sideY < 0)))) {
+          sideX = -sideX;
+          sideY = -sideY;
+        }
+        side = { x: sideX, y: sideY };
+        escapeSide.set(pos, side);
+      }
+      if (side && total > 0) {
+        current.x += side.x * total * 0.5;
+        current.y += side.y * total * 0.5;
+        moved = true;
       }
 
       all.forEach((otherPos) => {

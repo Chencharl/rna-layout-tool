@@ -60,7 +60,7 @@ function shouldShowPositionLabel(position: number) {
   return position === 1 || position % 10 === 0 || position === RRNA_5S_LENGTH;
 }
 
-function parseReferencePairs(structure: string): Array<number | null> {
+export function parseReferencePairs(structure: string): Array<number | null> {
   const partner: Array<number | null> = Array.from({ length: structure.length }, () => null);
   const stack: number[] = [];
 
@@ -70,7 +70,7 @@ function parseReferencePairs(structure: string): Array<number | null> {
     } else if (symbol === ")") {
       const open = stack.pop();
       if (open === undefined) {
-        throw new Error("5S rRNA reference structure is unbalanced.");
+        throw new Error("Reference structure is unbalanced.");
       }
       partner[open] = index;
       partner[index] = open;
@@ -78,14 +78,14 @@ function parseReferencePairs(structure: string): Array<number | null> {
   });
 
   if (stack.length > 0) {
-    throw new Error("5S rRNA reference structure is unbalanced.");
+    throw new Error("Reference structure is unbalanced.");
   }
 
   return partner;
 }
 
 /** Region of every position, derived from the reference pairing. */
-function classifyRegions(partner: Array<number | null>): Array<Rrna5STemplateRow["region"]> {
+export function classifyRegions(partner: Array<number | null>): Array<Rrna5STemplateRow["region"]> {
   const count = partner.length;
   const regions: Array<Rrna5STemplateRow["region"]> = Array.from({ length: count }, () => "junction");
   // Enclosing pair (index of its 5' base) for every position, or -1 for the exterior.
@@ -209,7 +209,7 @@ const TEXT_TEMPLATE = buildTemplateRows(DIAGRAM_TEXT_SPACING);
 /** Rows for the text themes. */
 export const RRNA_5S_TEMPLATE_ROWS: Rrna5STemplateRow[] = TEXT_TEMPLATE.rows;
 
-function getPairStatus(left: string, right: string): RnaPairStatus {
+export function getPairStatus(left: string, right: string): RnaPairStatus {
   const pair = `${left.toUpperCase()}-${right.toUpperCase()}`;
 
   if (["A-U", "U-A", "G-C", "C-G"].includes(pair)) {

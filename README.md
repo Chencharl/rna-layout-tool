@@ -12,6 +12,8 @@ reference sequence + fixed structure template + annotation table -> publication-
 
 - Draws tRNA cloverleaf figures using stable Sprinzl-style template slots. The D, anticodon and T loops are circles sized to the number of bases they hold; a long variable arm is a straight helix with a round loop.
 - Draws human 5S and 5.8S rRNA on the base positions of their published secondary-structure diagrams.
+- Draws human U1, U2, U4, U5 and U6 snRNA and U8 snoRNA the same way, from their published diagrams.
+- Sizes the canvas to the figure, so long molecules fit; the canvas can be panned by dragging its background and zoomed with Ctrl + scroll or a pinch.
 - Displays nucleotides as editable SVG text for publication output.
 - Draws base-pairing lines from template-defined pairs or user-provided dot-bracket input.
 - Recognizes lab modification codes and symbols from `symblol_notebook/symbol_mapping.csv`.
@@ -25,6 +27,8 @@ reference sequence + fixed structure template + annotation table -> publication-
 
 - `tRNA Cloverleaf`
 - `rRNA 5S Secondary Structure`
+- `rRNA 5.8S Secondary Structure`
+- `snRNA U1`, `U2`, `U4`, `U5`, `U6` and `snoRNA U8 Secondary Structure`
 - `mRNA Linear Strand`
 - `miRNA Hairpin`
 - `Free canvas`
@@ -39,11 +43,17 @@ Every preset figure is checked against a published secondary-structure diagram o
 | --- | --- | --- |
 | Human 5S rRNA | RNAcentral [URS000002B0D5](https://rnacentral.org/rna/URS000002B0D5/9606), drawn by R2DT from the Comparative RNA Web Site (CRW) template `d.5.e.B.taurus` | Pairing and the position of every base |
 | Human 5.8S rRNA | RNAcentral [URS00006CE1FB](https://rnacentral.org/rna/URS00006CE1FB/9606), drawn by R2DT from the RiboVision template `HS_LSU_3D` | Pairing and the position of every base |
-| tRNA cloverleaf (example: yeast tRNA-Phe) | RNAcentral [URS000011107D](https://rnacentral.org/rna/URS000011107D/4932), drawn by R2DT from the GtRNAdb template `E_Phe` | Pairing and the arrangement of the arms; base positions are the tool's own Sprinzl slots |
+| Human U1 snRNA (164 nt) | RNAcentral [URS000032B6B6](https://rnacentral.org/rna/URS000032B6B6/9606), drawn by R2DT from Rfam `RF00003` | Pairing and the position of every base |
+| Human U2 snRNA (188 nt) | RNAcentral [URS00003EE995](https://rnacentral.org/rna/URS00003EE995/9606), Rfam `RF00004` | Pairing and the position of every base |
+| Human U4 snRNA (144 nt) | RNAcentral [URS00003F07BD](https://rnacentral.org/rna/URS00003F07BD/9606), Rfam `RF00015` | Pairing and the position of every base |
+| Human U5 snRNA (116 nt) | RNAcentral [URS00006D109F](https://rnacentral.org/rna/URS00006D109F/9606), Rfam `RF00020` | Pairing and the position of every base |
+| Human U6 snRNA (106 nt) | RNAcentral [URS000035C796](https://rnacentral.org/rna/URS000035C796/9606), Rfam `RF00026` | Pairing and the position of every base |
+| Human U8 snoRNA (136 nt) | RNAcentral [URS000075D637](https://rnacentral.org/rna/URS000075D637/9606), Rfam `RF00096` | Pairing and the position of every base |
+| tRNA cloverleaf (examples: yeast and human tRNA-Phe) | RNAcentral [URS000011107D](https://rnacentral.org/rna/URS000011107D/4932) and [URS000029CCC5](https://rnacentral.org/rna/URS000029CCC5/9606), drawn by R2DT from the GtRNAdb template `E_Phe` | Pairing and the arrangement of the arms; base positions are the tool's own Sprinzl slots |
 
-For the two rRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position.
+For the rRNA, snRNA and snoRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position.
 
-Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)). RNAcentral releases its data under CC0.
+Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), Rfam ([doi:10.1093/nar/gkae1023](https://doi.org/10.1093/nar/gkae1023)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)), MODOMICS ([doi:10.1093/nar/gkaf1284](https://doi.org/10.1093/nar/gkaf1284)). RNAcentral releases its data under CC0.
 
 ## tRNA Notes
 
@@ -98,6 +108,41 @@ Two things differ from the published diagram, both at the ends. Its template sta
 | --- | --- | --- |
 | ![Published secondary-structure diagram of human 5.8S rRNA](docs/reference/rnacentral-URS00006CE1FB-human-5_8S.svg) | ![Human 5.8S rRNA, Publication theme](docs/rrna-5_8s-publication.svg) | ![Human 5.8S rRNA, Bubble theme](docs/rrna-5_8s-bubble.svg) |
 
+## snRNA and snoRNA Notes
+
+The six presets draw the human reference sequences on the diagrams RNAcentral publishes for them. Those diagrams follow the consensus structure of the Rfam family, so a figure shows the pairs of that consensus and nothing else:
+
+| Preset | Length | Pairs (Watson-Crick + G·U) | Shape of the published diagram |
+| --- | --- | --- | --- |
+| U1 snRNA | 164 nt | 45 (40 + 5) | four-way junction of stem-loops 1 to 3, then stem-loop 4 |
+| U2 snRNA | 188 nt | 41 (38 + 3) | stem-loops along one long strand |
+| U4 snRNA | 144 nt | 21 (20 + 1) | two stem-loops along one long strand |
+| U5 snRNA | 116 nt | 30 (28 + 2) | one long stem-loop with internal loops, then a short 3′ stem-loop |
+| U6 snRNA | 106 nt | 5 (5 + 0) | the 5′ stem-loop, then a single strand |
+| U8 snoRNA | 136 nt | 24 (22 + 2) | three stem-loops along one long strand |
+
+Two things follow from using the consensus as published:
+
+- U6 is drawn with its 5′ stem-loop only. The Rfam consensus for U6 has no other helix, so the internal stem-loop known from the literature is not in the published diagram and is not drawn. Pairs can be added by hand with `Edit pairs`.
+- U2, U4, U6 and U8 are long, flat figures (U6 is about 90 bases wide and 8 high). The canvas takes the shape of the figure; zoom in and pan to work on one part.
+
+A preset draws its reference sequence. A pasted sequence of the same length is written onto the same positions, so modified residues can be marked; a sequence of another length shows the reference with a notice, because the published diagram has no place for extra or missing bases.
+
+| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| --- | --- | --- |
+| ![Published secondary-structure diagram of human U1 snRNA](docs/reference/rnacentral-URS000032B6B6-human-U1.svg) | ![Human U1 snRNA, Publication theme](docs/snrna-u1-publication.svg) | ![Human U1 snRNA, Bubble theme](docs/snrna-u1-bubble.svg) |
+| ![Published secondary-structure diagram of human U5 snRNA](docs/reference/rnacentral-URS00006D109F-human-U5.svg) | ![Human U5 snRNA, Publication theme](docs/snrna-u5-publication.svg) | ![Human U5 snRNA, Bubble theme](docs/snrna-u5-bubble.svg) |
+
+Human U6 snRNA, published diagram and Bubble theme:
+
+![Published secondary-structure diagram of human U6 snRNA](docs/reference/rnacentral-URS000035C796-human-U6.svg)
+
+![Human U6 snRNA, Bubble theme](docs/snrna-u6-bubble.svg)
+
+The other figures are in `docs/` (`snrna-u2-*`, `snrna-u4-*`, `snorna-u8-*`) next to their published diagrams in `docs/reference/`.
+
+The text themes draw every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
+
 ## Modification Input
 
 The sequence parser recognizes both standard bases and modification tokens. Examples:
@@ -137,11 +182,21 @@ G C G G A U U U A m2G C U C A G D D G G G A G A G C m22G C C A G A Cm U Gm A A y
 
 The cloverleaf follows the published diagram of the same tRNA (RNAcentral URS000011107D, GtRNAdb template; `docs/reference/rnacentral-URS000011107D-yeast-tRNA-Phe.svg`): the same 21 base pairs, acceptor arm up, D arm left, anticodon arm down, T arm right, round loops, and the variable loop between the anticodon and T arms. The tool draws the four arms at right angles, as in the classic cloverleaf, where the published diagram tilts the anticodon and T arms slightly.
 
+A second example, `docs/trna-human-phe-bubble.svg`, is human cytosolic tRNA-Phe: the GtRNAdb gene tRNA-Phe-GAA-1 with CCA (76 nt) and the 17 modified positions MODOMICS lists for human tRNA-Phe. Its pairs are those of the published diagram of that gene (RNAcentral URS000029CCC5; `docs/reference/rnacentral-URS000029CCC5-human-tRNA-Phe.svg`). It can be pasted as one string of one-letter codes:
+
+```text
+GCCGAAAUALCUC"GDDGGGAGAGCRPPAGABU#AAWAPCUAAAG7DC?CUGGTPCG"UCCCGGGUUUCGGCACCA
+```
+
+![Human tRNA-Phe, Bubble theme](docs/trna-human-phe-bubble.svg)
+
+A string of one-letter codes is read one position per character: `?C` above is m5C followed by C. A sequence that is too long for a tRNA is not forced into the cloverleaf silently: the editor says how many bases have no place in it, and when the sequence is the reference of another preset (5S, 5.8S, an snRNA) it offers to switch to that preset.
+
 In the Bubble theme, unpaired bases that would overlap are nudged apart for display only; stored coordinates and paired bases keep their template positions.
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets are the same published drawings in every theme. The text themes draw them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on an rRNA preset redraws the figure at the other size, so manual drags are not carried across.
+The 5S and 5.8S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The text themes draw them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
@@ -167,10 +222,11 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S and 5.8S presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the 5S, 5.8S and tRNA-Phe pairings are checked against the published structures.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
 
 ## Export Figures
 
+- The export is the whole figure, framed the same way every time. Zooming or panning the canvas does not change it.
 - Use `Export SVG` for Illustrator, PowerPoint, manuscript editing, and publication workflows.
 - Use `Export PNG` for quick sharing.
 - Use `Export JSON` to save sequence, slot mapping, pair edges, modifications, and annotations.

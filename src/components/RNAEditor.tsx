@@ -21,13 +21,17 @@ import { projectReducer } from "@/lib/projectReducer";
 import { getAutoTitle } from "@/lib/projectTitle";
 import { RRNA_5_8S_REFERENCE_SEQUENCE } from "@/lib/rrna5_8s";
 import { RRNA_5S_REFERENCE_SEQUENCE } from "@/lib/rrna5s";
+import { SNRNA_DIAGRAMS } from "@/lib/snrnaDiagrams";
 import { formatSequenceTokens, parseSequenceInput, validateSequenceTokens } from "@/lib/sequence";
 import {
   BUILTIN_TEMPLATES,
+  findReferencePreset,
   getTemplateById,
   remapProjectToTemplate,
   syncProjectToSequence,
+  usesPublishedDiagram,
 } from "@/lib/templates";
+import { getFigureViewBox, getViewportForProject } from "@/lib/viewport";
 import { buildSprinzlTRnaLayout } from "@/lib/sprinzl";
 import type {
   RnaLabel,
@@ -45,10 +49,11 @@ type SidePanel = "position" | "dictionary";
 const REFERENCE_SEQUENCES: Record<string, string> = {
   rrna_5s_secondary_structure: RRNA_5S_REFERENCE_SEQUENCE,
   rrna_5_8s_secondary_structure: RRNA_5_8S_REFERENCE_SEQUENCE,
+  ...Object.fromEntries(SNRNA_DIAGRAMS.map((diagram) => [diagram.id, diagram.sequence])),
 };
 
 const MODE_HINTS: Record<CanvasMode, string> = {
-  "move-bases": "Drag a base to move it. Click a base to edit it.",
+  "move-bases": "Drag a base to move it. Drag the background to pan. Ctrl + scroll zooms.",
   "move-labels": "Drag a label to reposition it.",
   "edit-bonds": "Click two bases to add a pair line. Click a pair line to remove it.",
 };
@@ -118,43 +123,6 @@ function getStemAlignmentGroup(
     topOrLeft: stemRun.map((stem) => stem.from),
     bottomOrRight: stemRun.map((stem) => stem.to),
     orientation: averageDx >= averageDy ? "vertical-arm" : "horizontal-arm",
-  };
-}
-
-function getViewportForProject(project: RnaProject) {
-  if (project.nucleotides.length === 0) {
-    return {
-      zoom: 1,
-      center: {
-        x: project.settings.canvasWidth / 2,
-        y: project.settings.canvasHeight / 2,
-      },
-    };
-  }
-
-  const xs = project.nucleotides.map((nucleotide) => nucleotide.x);
-  const ys = project.nucleotides.map((nucleotide) => nucleotide.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const padding = project.moleculeType === "tRNA" ? 28 : 84;
-  const width = Math.max(240, maxX - minX + padding * 2);
-  const height = Math.max(240, maxY - minY + padding * 2);
-  const zoom = Math.max(
-    0.4,
-    Math.min(
-      3,
-      Math.min(project.settings.canvasWidth / width, project.settings.canvasHeight / height),
-    ),
-  );
-
-  return {
-    zoom,
-    center: {
-      x: (minX + maxX) / 2,
-      y: (minY + maxY) / 2 + (project.moleculeType === "tRNA" ? 10 : 0),
-    },
   };
 }
 
@@ -426,7 +394,7 @@ export function RNAEditor() {
       return;
     }
 
-    const markup = createStandaloneSvgMarkup(svgRef.current, project.title);
+    const markup = createStandaloneSvgMarkup(svgRef.current, project.title, getFigureViewBox(project));
     downloadText(markup, getSvgFilename(project.title), "image/svg+xml");
   }
 
@@ -436,7 +404,7 @@ export function RNAEditor() {
     }
 
     try {
-      const markup = createStandaloneSvgMarkup(svgRef.current, project.title);
+      const markup = createStandaloneSvgMarkup(svgRef.current, project.title, getFigureViewBox(project));
       await exportSvgMarkupToPng(
         markup,
         project.title,
@@ -643,6 +611,12 @@ export function RNAEditor() {
   const currentTemplate = getTemplateById(project.templateId, templates);
   const autoTitle = currentTemplate ? getAutoTitle(currentTemplate) : "Working layout";
   const referenceSequence = REFERENCE_SEQUENCES[project.templateId];
+  // A sequence that is the reference of another preset is better drawn there.
+  const matchingPresetId = findReferencePreset(project.sequence);
+  const suggestedTemplate =
+    matchingPresetId && matchingPresetId !== project.templateId
+      ? getTemplateById(matchingPresetId, templates) ?? null
+      : null;
   const referenceSequenceLength =
     referenceSequence &&
     (project.mappingWarnings?.length ?? 0) > 0 &&
@@ -665,13 +639,11 @@ export function RNAEditor() {
   }
 
   function handleThemeChange(value: RnaProject["settings"]["theme"]) {
-    const isRrnaTemplate =
-      project.templateId === "rrna_5s_secondary_structure" ||
-      project.templateId === "rrna_5_8s_secondary_structure";
+    const isRrnaTemplate = usesPublishedDiagram(project.templateId);
     const crossesBubble = (value === "bubble") !== (project.settings.theme === "bubble");
 
-    // rRNA templates use a different arrangement in the Bubble theme, so
-    // entering or leaving it rebuilds the scaffold for the new theme.
+    // Published-diagram presets are drawn larger in the Bubble theme, so
+    // entering or leaving it rebuilds the scaffold at the new size.
     if (isRrnaTemplate && crossesBubble && currentTemplate) {
       replaceProject(
         remapProjectToTemplate(
@@ -783,6 +755,7 @@ export function RNAEditor() {
           secondaryStructureText={secondaryStructureText}
           transparentPng={transparentPng}
           referenceSequenceLength={referenceSequenceLength}
+          suggestedTemplate={suggestedTemplate}
           onTemplateChange={handleTemplateChange}
           onMoleculeTypeChange={(value) =>
             dispatch({ type: "update_molecule_type", moleculeType: value })
@@ -819,6 +792,7 @@ export function RNAEditor() {
           zoom={zoom}
           viewportCenter={viewportCenter}
           onZoomChange={setZoom}
+          onViewportCenterChange={setViewportCenter}
           onFit={() => {
             const nextViewport = getViewportForProject(project);
             setZoom(nextViewport.zoom);

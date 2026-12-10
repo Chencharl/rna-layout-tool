@@ -1,0 +1,342 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="300" viewBox="36.30 43.88 571.13 122.52"><rect x="36.30" y="43.88" width="571.13" height="122.52" fill="#ffffff"/>
+<g><style type="text/css" >
+<!-- create color definitions -->
+<![CDATA[
+text.red {fill: rgb(255, 0, 255); }
+text.green {fill: rgb(0, 255, 0); }
+text.blue {fill: rgb(0, 0, 255); }
+text.black {fill: rgb(0, 0, 0); }
+text.gray {fill: rgb(204, 204, 204); }
+text.brown {fill: rgb(211.65, 104.55, 30.6); }
+text {fill: rgb(0, 0, 0); text-anchor: middle; alignment-baseline: middle; }
+circle.red {stroke: rgb(255, 0, 255); fill: none; }
+circle.green {stroke: rgb(0, 255, 0); fill: none; }
+circle.blue {stroke: rgb(0, 0, 255); fill: none; }
+circle.black {stroke: rgb(0, 0, 0); fill: none; }
+circle.gray {stroke: rgb(204, 204, 204); fill: none; }
+circle.brown {stroke: rgb(211.65, 104.55, 30.6); fill: none; }
+circle {stroke: rgb(0, 0, 0); }
+line.red {stroke: rgb(255, 0, 255); stroke-width: 0.382428; }
+line.green {stroke: rgb(0, 255, 0); stroke-width: 0.382428; }
+line.blue {stroke: rgb(0, 0, 255); stroke-width: 0.382428; }
+line.black {stroke: rgb(0, 0, 0); stroke-width: 0.382428; }
+line.gray {stroke: rgb(204, 204, 204); stroke-width: 0.382428; }
+line.brown {stroke: rgb(211.65, 104.55, 30.6); stroke-width: 0.382428; }
+line {stroke: rgb(0, 0, 0); }
+text.numbering-label {fill: rgb(204, 204, 204);}
+line.numbering-line {stroke: rgb(204, 204, 204); stroke-width: 0.191214;}
+line.predicted {stroke: rgb(0, 0, 0); stroke-dasharray: 2}
+text.background {fill: rgb(255, 255, 255);
+.template {visibility:hidden}
+]]>
+</style></g>
+<g><title>0 (position.label in template: 0.5')</title><text x="42.4225" y="153.194" class="green" >5'</text></g>
+<g><title>1 (position.label in template: 1.U)</title><text x="50" y="153.194" class="green" >A</text></g>
+<g><title>2 (position.label in template: 2.C)</title><text x="57.5775" y="153.194" class="green" >U</text></g>
+<g><title>3 (position.label in template: 3.R)</title><text x="65.1551" y="153.194" class="green" >C</text></g>
+<g><title>4 (position.label in template: 4.U)</title><text x="72.7326" y="153.194" class="green" >G</text></g>
+<g><title>5 (position.label in template: 5.C)</title><text x="80.3102" y="153.194" class="green" >U</text></g>
+<g><title>6 (position.label in template: 6.A)</title><text x="87.8877" y="153.194" class="green" >C</text></g>
+<g><title>7 (position.label in template: 7.G)</title><text x="95.4652" y="153.194" class="green" >A</text></g>
+<g><title>8 (position.label in template: 8.N)</title><text x="103.04" y="153.395" class="green" >G</text></g>
+<g><title>9 (position.label in template: 9.N)</title><text x="110.618" y="153.395" class="green" >G</text></g>
+<g><title>10 (position.label in template: 10.N)</title><text x="118.195" y="153.395" class="green" >U</text></g>
+<g><title>10 (inserted)</title><text x="118.296" y="160.278" class="numbering-label sequential" >10</text></g>
+<g><line x1="118.222" y1="155.23" x2="118.273" y2="158.748" class="numbering-line sequential" /></g>
+<g><title>11 (position.label in template: 11.G)</title><text x="125.769" y="153.173" class="black" >G</text></g>
+<g><title>12 (position.label in template: 12.G)</title><text x="133.347" y="153.173" class="black" >G</text></g>
+<g><title>13 (position.label in template: 13.N)</title><text x="140.922" y="153.374" class="green" >G</text></g>
+<g><title>14 (position.label in template: 14.U)</title><text x="148.496" y="153.159" class="green" >A</text></g>
+<g><title>15 (position.label in template: 15.N)</title><text x="156.071" y="153.365" class="green" >U</text></g>
+<g><title>16 (position.label in template: 16.A)</title><text x="163.646" y="153.156" class="black" >A</text></g>
+<g><title>17 (position.label in template: 17.U)</title><text x="171.223" y="153.156" class="green" >A</text></g>
+<g><title>18 (position.label in template: 18.C)</title><text x="178.801" y="153.156" class="green" >U</text></g>
+<g><title>19 (position.label in template: 19.C)</title><text x="186.378" y="153.156" class="black" >C</text></g>
+<g><title>20 (position.label in template: 20.U)</title><text x="193.956" y="153.156" class="green" >C</text></g>
+<g><title>20 (inserted)</title><text x="193.956" y="160.04" class="numbering-label sequential" >20</text></g>
+<g><line x1="193.956" y1="154.992" x2="193.956" y2="158.51" class="numbering-line sequential" /></g>
+<g><title>21 (position.label in template: 21.U)</title><text x="201.533" y="153.156" class="black" >U</text></g>
+<g><title>22 (position.label in template: 22.A)</title><text x="209.111" y="153.156" class="green" >U</text></g>
+<g><title>23 (position.label in template: 23.C)</title><text x="216.689" y="153.156" class="green" >A</text></g>
+<g><title>24 (inserted)</title><text x="222.047" y="147.798" class="red" >C</text></g>
+<g><title>25 (position.label in template: 24.C)</title><text x="227.405" y="142.44" class="black" >C</text></g>
+<g><line x1="229.444" y1="142.134" x2="237.395" y2="142.134" class="black" /></g>
+<g><title>26 (position.label in template: 25.U)</title><text x="227.405" y="134.88" class="black" >U</text></g>
+<g><line x1="229.444" y1="134.574" x2="237.815" y2="134.574" class="black" /></g>
+<g><title>27 (position.label in template: 26.G)</title><text x="227.195" y="127.32" class="black" >G</text></g>
+<g><line x1="229.234" y1="127.014" x2="237.605" y2="127.014" class="black" /></g>
+<g><title>28 (position.label in template: 27.U)</title><text x="220.855" y="123.54" class="black" >U</text></g>
+<g><title>29 (position.label in template: 28.U)</title><text x="227.405" y="119.76" class="green" >U</text></g>
+<g><line x1="229.444" y1="119.454" x2="237.605" y2="119.454" class="black" /></g>
+<g><title>30 (position.label in template: 29.N)</title><text x="227.555" y="112.4" class="green" >C</text></g>
+<g><line x1="229.594" y1="112.094" x2="237.755" y2="112.094" class="black" /></g>
+<g><title>30 (inserted)</title><text x="220.672" y="112.304" class="numbering-label sequential" >30</text></g>
+<g><line x1="225.719" y1="112.375" x2="222.507" y2="112.33" class="numbering-line sequential" /></g>
+<g><title>31 (position.label in template: 30.Y)</title><text x="227.615" y="104.64" class="green" >C</text></g>
+<g><line x1="229.654" y1="104.334" x2="237.605" y2="104.334" class="black" /></g>
+<g><title>32 (position.label in template: 31.Y)</title><text x="227.615" y="97.08" class="green" >U</text></g>
+<g><line x1="229.654" y1="96.7741" x2="237.605" y2="96.7741" class="black" /></g>
+<g><title>33 (position.label in template: 32.Y)</title><text x="227.615" y="89.52" class="green" >C</text></g>
+<g><line x1="229.654" y1="89.2141" x2="237.605" y2="89.2141" class="black" /></g>
+<g><title>34 (position.label in template: 33.Y)</title><text x="227.615" y="81.96" class="green" >C</text></g>
+<g><line x1="229.654" y1="81.6541" x2="237.395" y2="81.6541" class="black" /></g>
+<g><title>35 (position.label in template: 34.N)</title><text x="228.521" y="76.4232" class="green" >U</text></g>
+<g><title>36 (position.label in template: 35.N)</title><text x="233.525" y="73.8847" class="green" >C</text></g>
+<g><title>37 (position.label in template: 36.N)</title><text x="238.528" y="76.4232" class="green" >C</text></g>
+<g><title>38 (position.label in template: 38.G)</title><text x="239.435" y="81.96" class="green" >G</text></g>
+<g><title>39 (position.label in template: 39.R)</title><text x="239.645" y="89.52" class="green" >G</text></g>
+<g><title>40 (position.label in template: 40.R)</title><text x="239.645" y="97.08" class="green" >A</text></g>
+<g><title>41 (position.label in template: 41.R)</title><text x="239.645" y="104.64" class="green" >G</text></g>
+<g><title>42 (position.label in template: 42.N)</title><text x="239.795" y="112.4" class="green" >G</text></g>
+<g><title>43 (position.label in template: 43.R)</title><text x="239.645" y="119.76" class="green" >G</text></g>
+<g><title>44 (position.label in template: 44.C)</title><text x="239.645" y="127.32" class="black" >C</text></g>
+<g><title>45 (position.label in template: 45.A)</title><text x="239.855" y="134.88" class="black" >A</text></g>
+<g><title>46 (position.label in template: 46.G)</title><text x="239.435" y="142.44" class="black" >G</text></g>
+<g><title>47 (position.label in template: 47.N)</title><text x="245.145" y="147.99" class="green" >A</text></g>
+<g><title>48 (position.label in template: 48.N)</title><text x="252.705" y="147.99" class="green" >U</text></g>
+<g><title>49 (position.label in template: 49.N)</title><text x="260.265" y="147.99" class="green" >U</text></g>
+<g><title>50 (position.label in template: 50.N)</title><text x="267.825" y="147.99" class="green" >A</text></g>
+<g><title>50 (inserted)</title><text x="267.825" y="141.106" class="numbering-label sequential" >50</text></g>
+<g><line x1="267.825" y1="146.154" x2="267.825" y2="142.636" class="numbering-line sequential" /></g>
+<g><title>51 (position.label in template: 51.N)</title><text x="275.385" y="147.99" class="green" >G</text></g>
+<g><title>52 (position.label in template: 52.N)</title><text x="282.945" y="147.99" class="green" >A</text></g>
+<g><title>53 (position.label in template: 53.A)</title><text x="290.555" y="147.78" class="black" >A</text></g>
+<g><title>54 (position.label in template: 54.N)</title><text x="298.065" y="147.99" class="green" >C</text></g>
+<g><title>55 (position.label in template: 55.A)</title><text x="305.675" y="147.78" class="black" >A</text></g>
+<g><title>56 (position.label in template: 56.U)</title><text x="313.035" y="147.78" class="black" >U</text></g>
+<g><title>57 (position.label in template: 57.G)</title><text x="320.385" y="147.78" class="black" >G</text></g>
+<g><title>58 (position.label in template: 58.A)</title><text x="328.355" y="147.78" class="black" >A</text></g>
+<g><title>59 (position.label in template: 59.U)</title><text x="335.715" y="147.78" class="black" >U</text></g>
+<g><title>60 (position.label in template: 60.G)</title><text x="343.065" y="147.78" class="black" >G</text></g>
+<g><title>61 (position.label in template: 61.A)</title><text x="351.035" y="147.78" class="black" >A</text></g>
+<g><title>62 (position.label in template: 62.N)</title><text x="358.545" y="147.99" class="green" >U</text></g>
+<g><title>63 (position.label in template: 63.U)</title><text x="365.955" y="147.78" class="black" >U</text></g>
+<g><title>64 (position.label in template: 64.R)</title><text x="373.515" y="147.78" class="green" >G</text></g>
+<g><title>65 (position.label in template: 65.G)</title><text x="380.865" y="147.78" class="black" >G</text></g>
+<g><title>66 (position.label in template: 66.R)</title><text x="388.635" y="147.78" class="green" >A</text></g>
+<g><title>67 (position.label in template: 67.G)</title><text x="395.985" y="147.78" class="black" >G</text></g>
+<g><title>68 (position.label in template: 68.N)</title><text x="403.905" y="147.99" class="green" >A</text></g>
+<g><title>69 (position.label in template: 69.N)</title><text x="411.465" y="147.99" class="green" >U</text></g>
+<g><title>70 (position.label in template: 70.N)</title><text x="419.025" y="147.99" class="green" >G</text></g>
+<g><title>71 (position.label in template: 71.N)</title><text x="426.585" y="147.99" class="green" >C</text></g>
+<g><title>72 (position.label in template: 72.N)</title><text x="434.145" y="147.99" class="green" >A</text></g>
+<g><title>73 (position.label in template: 73.A)</title><text x="441.755" y="147.78" class="green" >U</text></g>
+<g><title>74 (position.label in template: 75.G)</title><text x="454.245" y="142.44" class="black" >G</text></g>
+<g><line x1="456.284" y1="142.134" x2="464.655" y2="142.134" class="black" /></g>
+<g><title>75 (position.label in template: 76.A)</title><text x="454.665" y="134.88" class="black" >A</text></g>
+<g><line x1="456.704" y1="134.574" x2="464.655" y2="134.574" class="black" /></g>
+<g><title>76 (position.label in template: 77.N)</title><text x="451.505" y="128.19" class="green" >A</text></g>
+<g><title>77 (position.label in template: 78.N)</title><text x="454.605" y="121.29" class="green" >A</text></g>
+<g><line x1="456.644" y1="120.984" x2="464.805" y2="120.984" class="black" /></g>
+<g><title>78 (position.label in template: 79.Y)</title><text x="454.665" y="113.53" class="green" >C</text></g>
+<g><line x1="456.704" y1="113.224" x2="464.655" y2="113.224" class="black" /></g>
+<g><title>79 (position.label in template: 80.R)</title><text x="454.455" y="105.97" class="green" >G</text></g>
+<g><line x1="456.494" y1="105.697" x2="464.805" y2="105.831" class="black" /></g>
+<g><title>80 (position.label in template: 81.U)</title><text x="454.455" y="98.41" class="black" >U</text></g>
+<g><line x1="456.494" y1="98.1041" x2="464.865" y2="98.1041" class="black" /></g>
+<g><title>81 (position.label in template: 82.G)</title><text x="452.075" y="91.17" class="black" >G</text></g>
+<g><title>82 (position.label in template: 83.A)</title><text x="457.005" y="85.1" class="black" >A</text></g>
+<g><title>83 (position.label in template: 84.U)</title><text x="464.355" y="85.1" class="black" >U</text></g>
+<g><title>84 (position.label in template: 85.U)</title><text x="468.865" y="91.17" class="black" >U</text></g>
+<g><title>85 (position.label in template: 86.A)</title><text x="466.905" y="98.41" class="black" >A</text></g>
+<g><title>86 (position.label in template: 87.N)</title><text x="473.395" y="102.39" class="green" >A</text></g>
+<g><title>87 (position.label in template: 88.N)</title><text x="466.845" y="106.17" class="green" >C</text></g>
+<g><title>88 (position.label in template: 89.R)</title><text x="466.695" y="113.53" class="green" >G</text></g>
+<g><title>89 (position.label in template: 90.N)</title><text x="466.845" y="121.29" class="green" >U</text></g>
+<g><title>90 (position.label in template: 91.C)</title><text x="469.795" y="127.98" class="black" >C</text></g>
+<g><title>91 (position.label in template: 92.U)</title><text x="466.695" y="134.88" class="black" >U</text></g>
+<g><title>92 (position.label in template: 93.C)</title><text x="466.695" y="142.44" class="black" >C</text></g>
+<g><title>93 (position.label in template: 94.Y)</title><text x="472.245" y="147.78" class="green" >U</text></g>
+<g><title>94 (position.label in template: 95.N)</title><text x="479.755" y="147.99" class="green" >G</text></g>
+<g><title>95 (position.label in template: 96.N)</title><text x="487.315" y="147.99" class="green" >C</text></g>
+<g><title>96 (position.label in template: 97.N)</title><text x="492.655" y="142.64" class="green" >G</text></g>
+<g><line x1="494.694" y1="142.334" x2="502.855" y2="142.334" class="black" /></g>
+<g><title>97 (position.label in template: 98.N)</title><text x="492.655" y="135.09" class="green" >U</text></g>
+<g><line x1="494.694" y1="134.749" x2="502.705" y2="134.609" class="black" /></g>
+<g><title>98 (position.label in template: 99.N)</title><text x="492.655" y="127.52" class="green" >A</text></g>
+<g><line x1="494.694" y1="127.214" x2="502.855" y2="127.214" class="black" /></g>
+<g><title>99 (position.label in template: 100.R)</title><text x="492.505" y="119.76" class="green" >A</text></g>
+<g><line x1="494.544" y1="119.454" x2="502.915" y2="119.454" class="black" /></g>
+<g><title>100 (position.label in template: 101.N)</title><text x="492.655" y="112.4" class="green" >U</text></g>
+<g><line x1="494.694" y1="112.094" x2="502.855" y2="112.094" class="black" /></g>
+<g><title>100 (inserted)</title><text x="485.772" y="112.304" class="numbering-label sequential" >100</text></g>
+<g><line x1="490.819" y1="112.375" x2="488.525" y2="112.343" class="numbering-line sequential" /></g>
+<g><title>101 (position.label in template: 102.Y)</title><text x="492.715" y="104.64" class="green" >C</text></g>
+<g><line x1="494.754" y1="104.368" x2="502.855" y2="104.501" class="black" /></g>
+<g><title>102 (position.label in template: 103.R)</title><text x="492.505" y="97.08" class="green" >A</text></g>
+<g><line x1="494.544" y1="96.7741" x2="502.915" y2="96.7741" class="black" /></g>
+<g><title>103 (position.label in template: 104.G)</title><text x="492.295" y="89.52" class="black" >G</text></g>
+<g><line x1="494.334" y1="89.2141" x2="502.705" y2="89.2141" class="black" /></g>
+<g><title>104 (position.label in template: 105.G)</title><text x="492.295" y="81.96" class="black" >G</text></g>
+<g><line x1="494.334" y1="81.6541" x2="502.705" y2="81.6541" class="black" /></g>
+<g><title>105 (position.label in template: 106.R)</title><text x="486.305" y="77.63" class="green" >A</text></g>
+<g><title>106 (position.label in template: 107.N)</title><text x="482.825" y="71.21" class="green" >C</text></g>
+<g><title>107 (position.label in template: 108.N)</title><text x="482.515" y="63.66" class="green" >U</text></g>
+<g><title>108 (position.label in template: 109.N)</title><text x="485.595" y="56.75" class="green" >U</text></g>
+<g><title>109 (position.label in template: 110.G)</title><text x="491.055" y="51.73" class="black" >G</text></g>
+<g><title>110 (position.label in template: 111.C)</title><text x="498.625" y="50" class="black" >C</text></g>
+<g><title>111 (position.label in template: 112.A)</title><text x="506.195" y="51.73" class="black" >A</text></g>
+<g><title>112 (position.label in template: 113.A)</title><text x="512.025" y="56.55" class="black" >A</text></g>
+<g><title>113 (position.label in template: 114.C)</title><text x="514.895" y="63.45" class="black" >C</text></g>
+<g><title>114 (position.label in template: 115.A)</title><text x="514.795" y="71.01" class="black" >A</text></g>
+<g><title>115 (position.label in template: 116.C)</title><text x="510.955" y="77.63" class="black" >C</text></g>
+<g><title>116 (position.label in template: 117.C)</title><text x="504.745" y="81.96" class="black" >C</text></g>
+<g><title>117 (position.label in template: 118.C)</title><text x="504.745" y="89.52" class="black" >C</text></g>
+<g><title>118 (position.label in template: 119.Y)</title><text x="504.955" y="97.08" class="green" >U</text></g>
+<g><title>119 (position.label in template: 120.N)</title><text x="504.895" y="104.84" class="green" >G</text></g>
+<g><title>120 (position.label in template: 121.N)</title><text x="504.895" y="112.4" class="green" >A</text></g>
+<g><title>121 (position.label in template: 122.Y)</title><text x="504.955" y="119.76" class="green" >U</text></g>
+<g><title>122 (position.label in template: 123.N)</title><text x="504.895" y="127.52" class="green" >U</text></g>
+<g><title>123 (position.label in template: 124.R)</title><text x="504.745" y="134.88" class="green" >G</text></g>
+<g><title>124 (position.label in template: 125.N)</title><text x="504.895" y="142.64" class="green" >C</text></g>
+<g><title>125 (position.label in template: 126.Y)</title><text x="510.388" y="147.859" class="green" >U</text></g>
+<g><title>126 (position.label in template: 127.C)</title><text x="517.966" y="147.859" class="black" >C</text></g>
+<g><title>127 (position.label in template: 128.N)</title><text x="525.541" y="148.066" class="green" >C</text></g>
+<g><title>128 (position.label in template: 129.N)</title><text x="533.118" y="148.066" class="green" >U</text></g>
+<g><title>129 (position.label in template: 130.N)</title><text x="540.696" y="148.066" class="green" >G</text></g>
+<g><title>130 (position.label in template: 131.U)</title><text x="548.27" y="147.851" class="black" >U</text></g>
+<g><title>131 (position.label in template: 132.C)</title><text x="555.848" y="147.851" class="black" >C</text></g>
+<g><title>132 (position.label in template: 133.U)</title><text x="563.425" y="147.851" class="black" >U</text></g>
+<g><title>133 (position.label in template: 134.G)</title><text x="571.003" y="147.851" class="black" >G</text></g>
+<g><title>134 (position.label in template: 135.A)</title><text x="578.58" y="147.851" class="black" >A</text></g>
+<g><title>135 (position.label in template: 136.Y)</title><text x="586.158" y="147.851" class="green" >U</text></g>
+<g><title>136 (inserted)</title><text x="593.735" y="147.851" class="red" >U</text></g>
+<g><title>137 (position.label in template: 137.3')</title><text x="601.313" y="147.851" class="green" >3'</text></g>
+<g><line x1="44.4621" y1="152.888" x2="47.9604" y2="152.888" class="gray" /></g>
+<g><line x1="52.0396" y1="152.888" x2="55.5379" y2="152.888" class="gray" /></g>
+<g><line x1="59.6172" y1="152.888" x2="63.1155" y2="152.888" class="gray" /></g>
+<g><line x1="67.1947" y1="152.888" x2="70.693" y2="152.888" class="gray" /></g>
+<g><line x1="74.7722" y1="152.888" x2="78.2705" y2="152.888" class="gray" /></g>
+<g><line x1="82.3498" y1="152.888" x2="85.8481" y2="152.888" class="gray" /></g>
+<g><line x1="89.9273" y1="152.888" x2="93.4256" y2="152.888" class="gray" /></g>
+<g><line x1="97.5041" y1="152.942" x2="101.001" y2="153.035" class="gray" /></g>
+<g><line x1="105.08" y1="153.089" x2="108.578" y2="153.089" class="gray" /></g>
+<g><line x1="112.657" y1="153.089" x2="116.156" y2="153.089" class="gray" /></g>
+<g><line x1="120.234" y1="153.029" x2="123.731" y2="152.927" class="gray" /></g>
+<g><line x1="127.809" y1="152.867" x2="131.307" y2="152.867" class="gray" /></g>
+<g><line x1="135.386" y1="152.921" x2="138.883" y2="153.014" class="gray" /></g>
+<g><line x1="142.961" y1="153.01" x2="146.458" y2="152.911" class="gray" /></g>
+<g><line x1="150.535" y1="152.909" x2="154.032" y2="153.004" class="gray" /></g>
+<g><line x1="158.11" y1="153.003" x2="161.607" y2="152.907" class="gray" /></g>
+<g><line x1="165.685" y1="152.85" x2="169.184" y2="152.85" class="gray" /></g>
+<g><line x1="173.263" y1="152.85" x2="176.761" y2="152.85" class="gray" /></g>
+<g><line x1="180.84" y1="152.85" x2="184.339" y2="152.85" class="gray" /></g>
+<g><line x1="188.418" y1="152.85" x2="191.916" y2="152.85" class="gray" /></g>
+<g><line x1="195.996" y1="152.85" x2="199.494" y2="152.85" class="gray" /></g>
+<g><line x1="203.573" y1="152.85" x2="207.071" y2="152.85" class="gray" /></g>
+<g><line x1="211.151" y1="152.85" x2="214.649" y2="152.85" class="gray" /></g>
+<g><line x1="218.131" y1="151.408" x2="220.604" y2="148.934" class="gray" /></g>
+<g><line x1="223.489" y1="146.05" x2="225.963" y2="143.576" class="gray" /></g>
+<g><line x1="227.405" y1="140.094" x2="227.405" y2="136.614" class="gray" /></g>
+<g><line x1="227.348" y1="132.535" x2="227.251" y2="129.053" class="gray" /></g>
+<g><line x1="225.443" y1="125.97" x2="222.607" y2="124.279" class="gray" /></g>
+<g><line x1="222.621" y1="122.215" x2="225.638" y2="120.474" class="gray" /></g>
+<g><line x1="227.446" y1="117.415" x2="227.513" y2="114.133" class="gray" /></g>
+<g><line x1="227.571" y1="110.054" x2="227.599" y2="106.374" class="gray" /></g>
+<g><line x1="227.615" y1="102.294" x2="227.615" y2="98.8137" class="gray" /></g>
+<g><line x1="227.615" y1="94.7344" x2="227.615" y2="91.2537" class="gray" /></g>
+<g><line x1="227.615" y1="87.1744" x2="227.615" y2="83.6937" class="gray" /></g>
+<g><line x1="227.944" y1="79.6412" x2="228.192" y2="78.13" class="gray" /></g>
+<g><line x1="230.34" y1="75.1944" x2="231.706" y2="74.5016" class="gray" /></g>
+<g><line x1="235.344" y1="74.5016" x2="236.709" y2="75.1944" class="gray" /></g>
+<g><line x1="238.858" y1="78.13" x2="239.105" y2="79.6412" class="gray" /></g>
+<g><line x1="239.491" y1="83.6929" x2="239.588" y2="87.1752" class="gray" /></g>
+<g><line x1="239.645" y1="91.2537" x2="239.645" y2="94.7344" class="gray" /></g>
+<g><line x1="239.645" y1="98.8137" x2="239.645" y2="102.294" class="gray" /></g>
+<g><line x1="239.684" y1="106.373" x2="239.755" y2="110.055" class="gray" /></g>
+<g><line x1="239.753" y1="114.133" x2="239.686" y2="117.415" class="gray" /></g>
+<g><line x1="239.645" y1="121.494" x2="239.645" y2="124.974" class="gray" /></g>
+<g><line x1="239.701" y1="129.053" x2="239.798" y2="132.535" class="gray" /></g>
+<g><line x1="239.742" y1="136.611" x2="239.548" y2="140.098" class="gray" /></g>
+<g><line x1="240.897" y1="143.556" x2="243.682" y2="146.262" class="gray" /></g>
+<g><line x1="247.184" y1="147.684" x2="250.665" y2="147.684" class="gray" /></g>
+<g><line x1="254.744" y1="147.684" x2="258.225" y2="147.684" class="gray" /></g>
+<g><line x1="262.304" y1="147.684" x2="265.785" y2="147.684" class="gray" /></g>
+<g><line x1="269.864" y1="147.684" x2="273.345" y2="147.684" class="gray" /></g>
+<g><line x1="277.424" y1="147.684" x2="280.905" y2="147.684" class="gray" /></g>
+<g><line x1="284.984" y1="147.628" x2="288.516" y2="147.53" class="gray" /></g>
+<g><line x1="292.594" y1="147.531" x2="296.026" y2="147.627" class="gray" /></g>
+<g><line x1="300.104" y1="147.628" x2="303.636" y2="147.53" class="gray" /></g>
+<g><line x1="307.714" y1="147.474" x2="310.995" y2="147.474" class="gray" /></g>
+<g><line x1="315.074" y1="147.474" x2="318.345" y2="147.474" class="gray" /></g>
+<g><line x1="322.424" y1="147.474" x2="326.315" y2="147.474" class="gray" /></g>
+<g><line x1="330.394" y1="147.474" x2="333.675" y2="147.474" class="gray" /></g>
+<g><line x1="337.754" y1="147.474" x2="341.025" y2="147.474" class="gray" /></g>
+<g><line x1="345.104" y1="147.474" x2="348.995" y2="147.474" class="gray" /></g>
+<g><line x1="353.074" y1="147.531" x2="356.506" y2="147.627" class="gray" /></g>
+<g><line x1="360.584" y1="147.626" x2="363.916" y2="147.532" class="gray" /></g>
+<g><line x1="367.994" y1="147.474" x2="371.475" y2="147.474" class="gray" /></g>
+<g><line x1="375.554" y1="147.474" x2="378.825" y2="147.474" class="gray" /></g>
+<g><line x1="382.904" y1="147.474" x2="386.595" y2="147.474" class="gray" /></g>
+<g><line x1="390.674" y1="147.474" x2="393.945" y2="147.474" class="gray" /></g>
+<g><line x1="398.024" y1="147.528" x2="401.866" y2="147.63" class="gray" /></g>
+<g><line x1="405.944" y1="147.684" x2="409.425" y2="147.684" class="gray" /></g>
+<g><line x1="413.504" y1="147.684" x2="416.985" y2="147.684" class="gray" /></g>
+<g><line x1="421.064" y1="147.684" x2="424.545" y2="147.684" class="gray" /></g>
+<g><line x1="428.624" y1="147.684" x2="432.105" y2="147.684" class="gray" /></g>
+<g><line x1="436.184" y1="147.628" x2="439.716" y2="147.53" class="gray" /></g>
+<g><line x1="443.63" y1="146.672" x2="452.369" y2="142.936" class="gray" /></g>
+<g><line x1="454.358" y1="140.098" x2="454.552" y2="136.611" class="gray" /></g>
+<g><line x1="453.794" y1="132.73" x2="452.376" y2="129.728" class="gray" /></g>
+<g><line x1="452.341" y1="126.024" x2="453.769" y2="122.845" class="gray" /></g>
+<g><line x1="454.621" y1="118.944" x2="454.649" y2="115.264" class="gray" /></g>
+<g><line x1="454.608" y1="111.185" x2="454.511" y2="107.703" class="gray" /></g>
+<g><line x1="454.455" y1="103.624" x2="454.455" y2="100.144" class="gray" /></g>
+<g><line x1="453.818" y1="96.1664" x2="452.712" y2="92.8017" class="gray" /></g>
+<g><line x1="453.361" y1="89.2808" x2="455.719" y2="86.3773" class="gray" /></g>
+<g><line x1="459.044" y1="84.7941" x2="462.315" y2="84.7941" class="gray" /></g>
+<g><line x1="465.571" y1="86.4312" x2="467.648" y2="89.2269" class="gray" /></g>
+<g><line x1="468.332" y1="92.8328" x2="467.438" y2="96.1353" class="gray" /></g>
+<g><line x1="468.644" y1="99.1703" x2="471.656" y2="101.018" class="gray" /></g>
+<g><line x1="471.628" y1="103.104" x2="468.611" y2="104.845" class="gray" /></g>
+<g><line x1="466.803" y1="107.903" x2="466.736" y2="111.185" class="gray" /></g>
+<g><line x1="466.734" y1="115.263" x2="466.805" y2="118.945" class="gray" /></g>
+<g><line x1="467.668" y1="122.85" x2="468.972" y2="125.808" class="gray" /></g>
+<g><line x1="468.959" y1="129.535" x2="467.531" y2="132.714" class="gray" /></g>
+<g><line x1="466.695" y1="136.614" x2="466.695" y2="140.094" class="gray" /></g>
+<g><line x1="468.165" y1="143.548" x2="470.775" y2="146.06" class="gray" /></g>
+<g><line x1="474.284" y1="147.531" x2="477.716" y2="147.627" class="gray" /></g>
+<g><line x1="481.794" y1="147.684" x2="485.275" y2="147.684" class="gray" /></g>
+<g><line x1="488.756" y1="146.24" x2="491.214" y2="143.778" class="gray" /></g>
+<g><line x1="492.655" y1="140.294" x2="492.655" y2="136.824" class="gray" /></g>
+<g><line x1="492.655" y1="132.744" x2="492.655" y2="129.254" class="gray" /></g>
+<g><line x1="492.615" y1="125.175" x2="492.544" y2="121.493" class="gray" /></g>
+<g><line x1="492.546" y1="117.415" x2="492.613" y2="114.133" class="gray" /></g>
+<g><line x1="492.671" y1="110.054" x2="492.699" y2="106.374" class="gray" /></g>
+<g><line x1="492.658" y1="102.295" x2="492.561" y2="98.8129" class="gray" /></g>
+<g><line x1="492.448" y1="94.7352" x2="492.351" y2="91.2529" class="gray" /></g>
+<g><line x1="492.295" y1="87.1744" x2="492.295" y2="83.6937" class="gray" /></g>
+<g><line x1="490.642" y1="80.4592" x2="487.958" y2="78.5189" class="gray" /></g>
+<g><line x1="485.333" y1="75.5309" x2="483.797" y2="72.6972" class="gray" /></g>
+<g><line x1="482.741" y1="68.8662" x2="482.598" y2="65.392" class="gray" /></g>
+<g><line x1="483.345" y1="61.4911" x2="484.764" y2="58.307" class="gray" /></g>
+<g><line x1="487.096" y1="55.0636" x2="489.553" y2="52.8045" class="gray" /></g>
+<g><line x1="493.043" y1="50.9697" x2="496.636" y2="50.1485" class="gray" /></g>
+<g><line x1="500.613" y1="50.1485" x2="504.206" y2="50.9697" class="gray" /></g>
+<g><line x1="507.767" y1="52.7237" x2="510.453" y2="54.9444" class="gray" /></g>
+<g><line x1="512.808" y1="58.1273" x2="514.111" y2="61.2608" class="gray" /></g>
+<g><line x1="514.868" y1="65.1835" x2="514.822" y2="68.6646" class="gray" /></g>
+<g><line x1="513.771" y1="72.4683" x2="511.978" y2="75.5598" class="gray" /></g>
+<g><line x1="509.282" y1="78.4906" x2="506.418" y2="80.4875" class="gray" /></g>
+<g><line x1="504.745" y1="83.6937" x2="504.745" y2="87.1744" class="gray" /></g>
+<g><line x1="504.801" y1="91.2529" x2="504.898" y2="94.7352" class="gray" /></g>
+<g><line x1="504.939" y1="98.8136" x2="504.911" y2="102.494" class="gray" /></g>
+<g><line x1="504.895" y1="106.574" x2="504.895" y2="110.054" class="gray" /></g>
+<g><line x1="504.911" y1="114.134" x2="504.938" y2="117.415" class="gray" /></g>
+<g><line x1="504.939" y1="121.494" x2="504.911" y2="125.174" class="gray" /></g>
+<g><line x1="504.853" y1="129.253" x2="504.786" y2="132.535" class="gray" /></g>
+<g><line x1="504.784" y1="136.613" x2="504.855" y2="140.295" class="gray" /></g>
+<g><line x1="506.373" y1="143.739" x2="508.91" y2="146.148" class="gray" /></g>
+<g><line x1="512.428" y1="147.553" x2="515.926" y2="147.553" class="gray" /></g>
+<g><line x1="520.005" y1="147.609" x2="523.502" y2="147.704" class="gray" /></g>
+<g><line x1="527.58" y1="147.76" x2="531.078" y2="147.76" class="gray" /></g>
+<g><line x1="535.158" y1="147.76" x2="538.656" y2="147.76" class="gray" /></g>
+<g><line x1="542.734" y1="147.702" x2="546.231" y2="147.603" class="gray" /></g>
+<g><line x1="550.31" y1="147.545" x2="553.808" y2="147.545" class="gray" /></g>
+<g><line x1="557.887" y1="147.545" x2="561.386" y2="147.545" class="gray" /></g>
+<g><line x1="565.465" y1="147.545" x2="568.963" y2="147.545" class="gray" /></g>
+<g><line x1="573.042" y1="147.545" x2="576.541" y2="147.545" class="gray" /></g>
+<g><line x1="580.62" y1="147.545" x2="584.118" y2="147.545" class="gray" /></g>
+<g><line x1="588.197" y1="147.545" x2="591.696" y2="147.545" class="gray" /></g>
+<g><line x1="595.775" y1="147.545" x2="599.273" y2="147.545" class="gray" /></g>
+</svg>
