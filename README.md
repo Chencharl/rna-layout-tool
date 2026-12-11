@@ -11,6 +11,7 @@ reference sequence + fixed structure template + annotation table -> publication-
 ## Current Capabilities
 
 - Draws tRNA cloverleaf figures using stable Sprinzl-style template slots. The D, anticodon and T loops are circles sized to the number of bases they hold; a long variable arm is a straight helix with a round loop.
+- Draws the 22 human mitochondrial tRNAs in the same cloverleaf, each base at its published position number, so their short loops, short stems and the missing D arm of mt-tRNA-Ser(AGY) are drawn as they are.
 - Draws human 5S and 5.8S rRNA on the base positions of their published secondary-structure diagrams.
 - Draws human U1, U2, U4, U5 and U6 snRNA and U8 snoRNA the same way, from their published diagrams.
 - Sizes the canvas to the figure, so long molecules fit; the canvas can be panned by dragging its background and zoomed with Ctrl + scroll or a pinch.
@@ -25,7 +26,7 @@ reference sequence + fixed structure template + annotation table -> publication-
 
 ## Layout Presets
 
-- `tRNA Cloverleaf`
+- `tRNA Cloverleaf` (cytosolic tRNAs, and the 22 human mitochondrial tRNAs, which it recognises by sequence)
 - `rRNA 5S Secondary Structure`
 - `rRNA 5.8S Secondary Structure`
 - `snRNA U1`, `U2`, `U4`, `U5`, `U6` and `snoRNA U8 Secondary Structure`
@@ -50,10 +51,11 @@ Every preset figure is checked against a published secondary-structure diagram o
 | Human U6 snRNA (106 nt) | RNAcentral [URS000035C796](https://rnacentral.org/rna/URS000035C796/9606), Rfam `RF00026` | Pairing and the position of every base |
 | Human U8 snoRNA (136 nt) | RNAcentral [URS000075D637](https://rnacentral.org/rna/URS000075D637/9606), Rfam `RF00096` | Pairing and the position of every base |
 | tRNA cloverleaf (examples: yeast and human tRNA-Phe) | RNAcentral [URS000011107D](https://rnacentral.org/rna/URS000011107D/4932) and [URS000029CCC5](https://rnacentral.org/rna/URS000029CCC5/9606), drawn by R2DT from the GtRNAdb template `E_Phe` | Pairing and the arrangement of the arms; base positions are the tool's own Sprinzl slots |
+| Human mitochondrial tRNAs (22) | Position numbers and modifications: Suzuki et al. 2020, Supplementary Data 4. Pairing checked against tRNAdb release 2026.2 and the RNAcentral diagrams (R2DT, GtRNAdb mitochondrial templates) | The position number of every base, hence which bases pair and how long each loop is; base positions are the tool's own cloverleaf |
 
 For the rRNA, snRNA and snoRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position.
 
-Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), Rfam ([doi:10.1093/nar/gkae1023](https://doi.org/10.1093/nar/gkae1023)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)), MODOMICS ([doi:10.1093/nar/gkaf1284](https://doi.org/10.1093/nar/gkaf1284)). RNAcentral releases its data under CC0.
+Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), Rfam ([doi:10.1093/nar/gkae1023](https://doi.org/10.1093/nar/gkae1023)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)), MODOMICS ([doi:10.1093/nar/gkaf1284](https://doi.org/10.1093/nar/gkaf1284)), Suzuki et al. 2020 ([doi:10.1038/s41467-020-18068-6](https://doi.org/10.1038/s41467-020-18068-6), CC BY 4.0), tRNAdb ([doi:10.1093/nar/gkag1130](https://doi.org/10.1093/nar/gkag1130), CC BY 4.0), human mitochondrial DNA reference sequence GenBank NC_012920.1. RNAcentral releases its data under CC0.
 
 ## tRNA Notes
 
@@ -65,6 +67,61 @@ Click a base on the canvas and use the `Position` tab on the right:
 - `Reference slot`: the template slot used as a coordinate reference.
 
 This lets the user decide whether a nucleotide should be labeled `17A`, `20B`, left blank, or given another lab-specific label.
+
+## Human Mitochondrial tRNA Notes
+
+The 22 tRNAs encoded in human mitochondrial DNA do not fit the frame of a cytosolic tRNA. Their D loops have 3 to 10 bases and their T loops 3 to 9, three of them have a T stem of four pairs, mt-tRNA-Ser(UCN) has an anticodon stem of six pairs and a single base between the acceptor and D stems, and mt-tRNA-Ser(AGY) has no D arm at all. Where a base belongs cannot be worked out from the length of the sequence, so the tool does not guess: it uses the position number published for every base.
+
+How to use it, with the `tRNA Cloverleaf` preset:
+
+- Open `Human mitochondrial tRNAs` in the left panel and pick one of the 22. `With published modifications` loads the modified residues as well.
+- Or paste a sequence. It is recognised when it is one of the 22: the mature tRNA, the gene without CCA, mt-tRNA-His with or without the G at -1, DNA or RNA letters, with or without modified residues.
+- A sequence that differs from a reference by up to three substituted bases is drawn in the frame of that reference, and the editor names the positions that differ. This is how a variant such as m.3243A>G (A14G of mt-tRNA-Leu(UUR)) is drawn. Insertions and deletions are not recognised; such a sequence is drawn with the general tRNA frame.
+
+What is taken from where:
+
+- Sequences: the genes of the revised Cambridge Reference Sequence (GenBank NC_012920.1), as RNA, with the CCA end that is added after transcription.
+- Position numbers and modifications: Suzuki et al. 2020, Supplementary Data 4, which aligns all 22 to the tRNA numbering of Sprinzl. `27a` and `43a` are the extra anticodon-stem pair of mt-tRNA-Ser(UCN); `53i` and `60i` stand for bases the table places after 53 and 60 without a number (mt-tRNA-Lys, mt-tRNA-Ser(AGY)). Where the table gives two residues for a position (A/U at 46 of mt-tRNA-His) the base of the reference sequence is used.
+- The drawing: the tool's own cloverleaf (acceptor arm up, D arm left, anticodon arm down, T arm right, round loops sized to their bases). A loop closes on the innermost row of its stem that has a base on both strands. Bases that face each other in a stem and cannot pair (A·C, U·U and so on) keep their place in the stem and get a dashed line.
+
+Every figure is checked in the tests against two published structures of the same gene: tRNAdb (release 2026.2) and the diagram RNAcentral publishes (R2DT with the GtRNAdb mitochondrial templates). The Watson-Crick and G·U pairs drawn are the same as in tRNAdb for 20 of the 22 and the same as in RNAcentral for 19 of the 21 that have a diagram. The sources themselves differ in the remaining cases, listed in the last column:
+
+| tRNA | Gene | Anticodon | Length with CCA | RNAcentral entry (R2DT template) | What is unusual |
+| --- | --- | --- | --- | --- | --- |
+| mt-tRNA-Ala | MT-TA | UGC | 72 | [URS000036D40A](https://rnacentral.org/rna/URS000036D40A/9606) (M_Ala) |  |
+| mt-tRNA-Cys | MT-TC | GCA | 69 | [URS000018E119](https://rnacentral.org/rna/URS000018E119/9606) (M_Cys) | D loop of 3 bases |
+| mt-tRNA-Asp | MT-TD | GUC | 71 | [URS00001FC4D3](https://rnacentral.org/rna/URS00001FC4D3/9606) (M_Asp) |  |
+| mt-tRNA-Glu | MT-TE | UUC | 72 | [URS000034E9D0](https://rnacentral.org/rna/URS000034E9D0/9606) (M_Glu) |  |
+| mt-tRNA-Phe | MT-TF | GAA | 74 | [URS00003E8921](https://rnacentral.org/rna/URS00003E8921/9606) (M_Phe) | T stem of 4 pairs (no 53, 61) |
+| mt-tRNA-Gly | MT-TG | UCC | 71 | [URS00000C6674](https://rnacentral.org/rna/URS00000C6674/9606) (M_Gly) |  |
+| mt-tRNA-His | MT-TH | GUG | 73 | [URS00001FBD75](https://rnacentral.org/rna/URS00001FBD75/9606) (M_His) | G at -1 |
+| mt-tRNA-Ile | MT-TI | GAU | 72 | [URS000025082B](https://rnacentral.org/rna/URS000025082B/9606) (M_Ile) |  |
+| mt-tRNA-Lys | MT-TK | UUU | 73 | [URS000007A90A](https://rnacentral.org/rna/URS000007A90A/9606) (M_Lys) | T loop of 9 bases |
+| mt-tRNA-Leu(UUR) | MT-TL1 | UAA | 78 | [URS000061A10B](https://rnacentral.org/rna/URS000061A10B/9606) (M_LeuTAA) | D loop of 10 bases |
+| mt-tRNA-Leu(CUN) | MT-TL2 | UAG | 74 | [URS000056BD99](https://rnacentral.org/rna/URS000056BD99/9606) (M_LeuTAG) |  |
+| mt-tRNA-Met | MT-TM | CAU | 71 | [URS000006E464](https://rnacentral.org/rna/URS000006E464/9606) (RF00005) | RNAcentral (Rfam model) counts three more pairs: A5·G68, U50·U64, U51·U63 |
+| mt-tRNA-Asn | MT-TN | GUU | 76 | [URS00004206E2](https://rnacentral.org/rna/URS00004206E2/9606) (M_Asn) |  |
+| mt-tRNA-Pro | MT-TP | UGG | 71 | [URS000002176F](https://rnacentral.org/rna/URS000002176F/9606) (M_Pro) | T stem of 4 pairs; tRNAdb adds 54-60 |
+| mt-tRNA-Gln | MT-TQ | UUG | 75 | [URS000019B78E](https://rnacentral.org/rna/URS000019B78E/9606) (M_Gln) |  |
+| mt-tRNA-Arg | MT-TR | UCG | 68 | [URS00005983A6](https://rnacentral.org/rna/URS00005983A6/9606) (M_Arg) | T loop of 3 bases |
+| mt-tRNA-Ser(UCN) | MT-TS1 | UGA | 72 | [URS000025B782](https://rnacentral.org/rna/URS000025B782/9606) (M_SerTGA) | one base between acceptor and D stems; anticodon stem of 6 pairs (27a-43a); tRNAdb and RNAcentral shift the D stem by one base |
+| mt-tRNA-Ser(AGY) | MT-TS2 | GCU | 62 | [URS00002C130C](https://rnacentral.org/rna/URS00002C130C/9606) (no 2D diagram) | no D arm; no diagram at RNAcentral |
+| mt-tRNA-Thr | MT-TT | UGU | 69 | [URS00000FCDE9](https://rnacentral.org/rna/URS00000FCDE9/9606) (M_Thr) | T loop of 3 bases |
+| mt-tRNA-Val | MT-TV | UAC | 72 | [URS00002D2D8F](https://rnacentral.org/rna/URS00002D2D8F/9606) (M_Val) |  |
+| mt-tRNA-Trp | MT-TW | UCA | 71 | [URS000012396D](https://rnacentral.org/rna/URS000012396D/9606) (M_Trp) | T stem of 4 pairs |
+| mt-tRNA-Tyr | MT-TY | GUA | 69 | [URS00000F3F5E](https://rnacentral.org/rna/URS00000F3F5E/9606) (M_Tyr) |  |
+
+| Published diagram (RNAcentral) | This tool |
+| --- | --- |
+| ![Published secondary-structure diagram of the human MT-TL1 gene](docs/reference/rnacentral-URS000061A10B-human-mt-tRNA-Leu-UUR.svg) | ![Human mt-tRNA-Leu(UUR), Bubble style](docs/mt-trna-leu-uur-bubble.svg) |
+| ![Published secondary-structure diagram of the human MT-TS1 gene](docs/reference/rnacentral-URS000025B782-human-mt-tRNA-Ser-UCN.svg) | ![Human mt-tRNA-Ser(UCN), Bubble style](docs/mt-trna-ser-ucn-bubble.svg) |
+| ![Published secondary-structure diagram of the human MT-TK gene](docs/reference/rnacentral-URS000007A90A-human-mt-tRNA-Lys.svg) | ![Human mt-tRNA-Lys, Bubble style](docs/mt-trna-lys-bubble.svg) |
+
+The published diagrams show the gene with its discriminator base; the tool's figures show the mature tRNA with CCA and the modifications of Suzuki et al. 2020. mt-tRNA-Ser(AGY), which has no diagram at RNAcentral, is checked against tRNAdb only:
+
+![Human mt-tRNA-Ser(AGY), Bubble style](docs/mt-trna-ser-agy-bubble.svg)
+
+The same tRNA in the Publication style is in `docs/mt-trna-leu-uur-publication.svg`. All five are unedited `Export SVG` files.
 
 ## 5S rRNA Notes
 
@@ -164,6 +221,8 @@ T   -> m5U
 
 Numbers in modification symbols are rendered as superscripts on the canvas, for example `i6A` and `m7G`.
 
+Names can be mixed with plain bases when the residues are separated by spaces, for example `G U U A A G A U m1G m2G C`. The taurine modifications of mitochondrial tRNAs are written `tm5U` and `tm5s2U`.
+
 ## Display Themes
 
 Two figure styles are available:
@@ -223,7 +282,7 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources that the README lists. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
 
 ## Export Figures
 

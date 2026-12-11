@@ -1,6 +1,7 @@
 import { parseSequenceWithModifications, type ParsedSequenceToken } from "./annotations";
 import {
   buildSprinzlGeometry,
+  outwardArcPoints,
   roundLoopPoints,
   SPRINZL_SLOT_ORDER_INDEX,
   VARIABLE_ARM,
@@ -140,6 +141,7 @@ const CANONICAL_PAIR_IDS: Array<[string, string]> = [
   ["51", "63"],
   ["52", "62"],
   ["53", "61"],
+  ["27a", "43a"],
   ["e11", "e21"],
   ["e12", "e22"],
   ["e13", "e23"],
@@ -204,8 +206,8 @@ const JUNCTION_SLOTS = ["7", "66", "10", "25", "27", "43", "49", "65"];
  * (43) and the T stem (49) sits on one arc, evenly spaced, bulging away from the
  * centre of the cloverleaf. Fixed per-slot coordinates made the strand double back.
  */
-function placeVariableLoopArc(slots: Map<string, Slot>) {
-  const start = slots.get("43");
+function placeVariableLoopArc(slots: Map<string, Slot>, startId = "43") {
+  const start = slots.get(startId);
   const end = slots.get("49");
   const loop = occupiedSlotIds(slots, VARIABLE_LOOP_SLOTS);
 
@@ -213,95 +215,20 @@ function placeVariableLoopArc(slots: Map<string, Slot>) {
     return;
   }
 
-  const chord = Math.hypot(end.x - start.x, end.y - start.y);
-  const segments = loop.length + 1;
-
-  if (chord === 0) {
-    return;
-  }
-
-  if (segments * VARIABLE_LOOP_SPACING <= chord) {
-    loop.forEach((slotId, index) => {
-      const fraction = (index + 1) / segments;
-      setSlotPoint(slots, slotId, {
-        x: start.x + (end.x - start.x) * fraction,
-        y: start.y + (end.y - start.y) * fraction,
-      });
-    });
-    return;
-  }
-
-  // Half the angle one step subtends: sin(segments * a) / sin(a) = chord / spacing.
-  // The left side falls from `segments` to 0 on (0, pi / segments), so bisect.
-  const target = chord / VARIABLE_LOOP_SPACING;
-  let low = 0;
-  let high = Math.PI / segments;
-  for (let iteration = 0; iteration < 60; iteration += 1) {
-    const middle = (low + high) / 2;
-    if (Math.sin(segments * middle) / Math.sin(middle) > target) {
-      low = middle;
-    } else {
-      high = middle;
-    }
-  }
-  const halfStep = (low + high) / 2;
-  const radius = VARIABLE_LOOP_SPACING / (2 * Math.sin(halfStep));
-  const halfSweep = segments * halfStep;
-
-  const junction = JUNCTION_SLOTS.map((slotId) => slots.get(slotId)).filter(
-    (slot): slot is Slot => Boolean(slot),
-  );
-  const junctionCentre = {
-    x: junction.reduce((sum, slot) => sum + slot.x, 0) / junction.length,
-    y: junction.reduce((sum, slot) => sum + slot.y, 0) / junction.length,
-  };
-  const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-  let outward = { x: -(end.y - start.y) / chord, y: (end.x - start.x) / chord };
-  if (outward.x * (middle.x - junctionCentre.x) + outward.y * (middle.y - junctionCentre.y) < 0) {
-    outward = { x: -outward.x, y: -outward.y };
-  }
-
-  // The centre lies behind the chord for arcs under a half circle, beyond it otherwise.
-  const centreOffset = radius * Math.cos(halfSweep);
-  const centre = { x: middle.x - outward.x * centreOffset, y: middle.y - outward.y * centreOffset };
-  const outwardAngle = Math.atan2(outward.y, outward.x);
-  const pointAt = (angle: number) => ({
-    x: centre.x + Math.cos(angle) * radius,
-    y: centre.y + Math.sin(angle) * radius,
-  });
-  const forward = pointAt(outwardAngle - halfSweep);
-  const direction =
-    Math.hypot(forward.x - start.x, forward.y - start.y) <= Math.hypot(forward.x - end.x, forward.y - end.y)
-      ? 1
-      : -1;
-
-  const arc = loop.map((_, index) =>
-    pointAt(outwardAngle + direction * (2 * halfStep * (index + 1) - halfSweep)),
-  );
-
-  // A long loop sweeps past a half circle and curls back onto the two stems. Slide the
-  // whole arc outward until every loop base clears its neighbours.
   const loopIds = new Set(loop);
   const others = [...slots.values()].filter((slot) => slot.enabled && slot.occupied && !loopIds.has(slot.id));
-  let shift = 0;
-  while (
-    shift < VARIABLE_LOOP_MAX_SHIFT &&
-    arc.some((point) =>
-      others.some(
-        (slot) =>
-          Math.hypot(point.x + outward.x * shift - slot.x, point.y + outward.y * shift - slot.y) <
-          VARIABLE_LOOP_CLEARANCE,
-      ),
-    )
-  ) {
-    shift += 4;
-  }
 
-  loop.forEach((slotId, index) => {
-    setSlotPoint(slots, slotId, {
-      x: arc[index].x + outward.x * shift,
-      y: arc[index].y + outward.y * shift,
-    });
+  outwardArcPoints(
+    start,
+    end,
+    loop.length,
+    VARIABLE_LOOP_SPACING,
+    junctionCentre(slots),
+    others,
+    VARIABLE_LOOP_CLEARANCE,
+    VARIABLE_LOOP_MAX_SHIFT,
+  ).forEach((point, index) => {
+    setSlotPoint(slots, loop[index], point);
   });
 }
 
@@ -365,6 +292,157 @@ function placeClassIIVariableArm(slots: Map<string, Slot>) {
   }
 }
 
+/**
+ * Positions that only occur when every base comes with a published position
+ * number (see `labels` of buildSprinzlTRnaLayout): the base before position 1
+ * of tRNA-His, the extra pair that lengthens the anticodon stem of some
+ * mitochondrial tRNAs, and bases a published table places after 53 or 60
+ * without a number of their own.
+ */
+const PUBLISHED_ONLY_SLOTS = [
+  { id: "-1", pos: 9901, x: 600, y: 60 },
+  { id: "27a", pos: 2701, x: 580, y: 560 },
+  { id: "43a", pos: 4301, x: 660, y: 560 },
+  { id: "53i", pos: 5301, x: 920, y: 450 },
+  { id: "60i", pos: 6001, x: 920, y: 370 },
+];
+
+/**
+ * A stem with its loop. `fivePrime` runs from the junction to the loop, and
+ * `threePrime[i]` is the base that faces `fivePrime[i]`.
+ */
+type Hairpin = {
+  fivePrime: string[];
+  threePrime: string[];
+  loop: string[];
+  outward: { x: number; y: number };
+};
+
+const D_HAIRPIN: Hairpin = {
+  fivePrime: ["10", "11", "12", "13"],
+  threePrime: ["25", "24", "23", "22"],
+  loop: D_LOOP_SLOTS,
+  outward: { x: -1, y: 0 },
+};
+const ANTICODON_HAIRPIN: Hairpin = {
+  fivePrime: ["27a", "27", "28", "29", "30", "31"],
+  threePrime: ["43a", "43", "42", "41", "40", "39"],
+  loop: ANTICODON_LOOP_SLOTS,
+  outward: { x: 0, y: 1 },
+};
+const T_HAIRPIN: Hairpin = {
+  fivePrime: ["49", "50", "51", "52", "53"],
+  threePrime: ["65", "64", "63", "62", "61"],
+  loop: ["53i", ...T_LOOP_SLOTS, "60i"],
+  outward: { x: 1, y: 0 },
+};
+
+/**
+ * Round loop of a hairpin whose stem may be shorter than the frame. The loop
+ * closes on the innermost row that has a base on both strands; bases of the
+ * frame beyond that row are part of the loop. Returns false when no row has
+ * both bases, that is, when the tRNA does not have this arm.
+ */
+function placeHairpinLoop(slots: Map<string, Slot>, hairpin: Hairpin) {
+  const isOccupied = (slotId: string) => Boolean(slots.get(slotId)?.occupied);
+  let closing = hairpin.fivePrime.length - 1;
+  while (closing >= 0 && !(isOccupied(hairpin.fivePrime[closing]) && isOccupied(hairpin.threePrime[closing]))) {
+    closing -= 1;
+  }
+
+  const from = slots.get(hairpin.fivePrime[closing]);
+  const to = slots.get(hairpin.threePrime[closing]);
+  if (!from || !to) {
+    return false;
+  }
+
+  const loop = [
+    ...hairpin.fivePrime.slice(closing + 1),
+    ...hairpin.loop,
+    ...hairpin.threePrime.slice(closing + 1).reverse(),
+  ].filter(isOccupied);
+
+  roundLoopPoints(from, to, loop.length, LOOP_SPACING, hairpin.outward).forEach((point, index) => {
+    setSlotPoint(slots, loop[index], point);
+  });
+
+  return true;
+}
+
+function junctionCentre(slots: Map<string, Slot>) {
+  const junction = JUNCTION_SLOTS.map((slotId) => slots.get(slotId)).filter(
+    (slot): slot is Slot => Boolean(slot),
+  );
+
+  return {
+    x: junction.reduce((sum, slot) => sum + slot.x, 0) / junction.length,
+    y: junction.reduce((sum, slot) => sum + slot.y, 0) / junction.length,
+  };
+}
+
+/**
+ * Geometry for a tRNA whose bases all carry a published position number. The
+ * frame is the same cloverleaf; what differs from tRNA to tRNA (loop sizes,
+ * stem lengths, an arm that is absent) is read from which positions exist.
+ */
+function placePublishedNumbering(slots: Map<string, Slot>) {
+  const isOccupied = (slotId: string) => Boolean(slots.get(slotId)?.occupied);
+
+  // A sixth anticodon-stem pair (27a-43a) sits at the junction; the rest of
+  // the arm moves down by one row.
+  if (isOccupied("27a") || isOccupied("43a")) {
+    [...ANTICODON_CORE].forEach((slotId) => {
+      const slot = slots.get(slotId);
+      if (slot) {
+        slot.y += LOOP_SPACING;
+      }
+    });
+  }
+  const anticodonStart = isOccupied("27a") ? "27a" : "27";
+  const anticodonEnd = isOccupied("43a") ? "43a" : "43";
+
+  const linker = occupiedSlotIds(slots, ["8", "9"]);
+  const eight = slots.get("8");
+  const nine = slots.get("9");
+
+  if (placeHairpinLoop(slots, D_HAIRPIN)) {
+    // One base between the acceptor and D stems sits midway between them.
+    if (linker.length === 1 && eight && nine) {
+      setSlotPoint(slots, linker[0], { x: (eight.x + nine.x) / 2, y: (eight.y + nine.y) / 2 });
+    }
+  } else {
+    // No D arm: the bases between the acceptor stem and the anticodon stem
+    // are one strand.
+    const start = slots.get("7");
+    const end = slots.get(anticodonStart);
+    const strand = occupiedSlotIds(slots, [
+      "8",
+      "9",
+      ...D_HAIRPIN.fivePrime,
+      ...D_LOOP_SLOTS,
+      ...[...D_HAIRPIN.threePrime].reverse(),
+      "26",
+    ]);
+
+    if (start && end) {
+      outwardArcPoints(start, end, strand.length, LOOP_SPACING, junctionCentre(slots)).forEach((point, index) => {
+        setSlotPoint(slots, strand[index], point);
+      });
+    }
+  }
+
+  placeHairpinLoop(slots, ANTICODON_HAIRPIN);
+  placeHairpinLoop(slots, T_HAIRPIN);
+
+  if ([...VARIABLE_STEM_5, ...VARIABLE_E_LOOP, ...VARIABLE_STEM_3].some(isOccupied)) {
+    placeClassIIVariableArm(slots);
+    return "classII" as const;
+  }
+
+  placeVariableLoopArc(slots, anticodonEnd);
+  return occupiedSlotIds(slots, VARIABLE_CLASS_I_LOOP).length > 0 ? ("classI" as const) : ("none" as const);
+}
+
 function compactOccupiedLoops(slots: Map<string, Slot>, variableMode: "none" | "classI" | "classII") {
   placeRoundLoop(slots, "13", "22", D_LOOP_SLOTS, { x: -1, y: 0 });
   placeRoundLoop(slots, "31", "39", ANTICODON_LOOP_SLOTS, { x: 0, y: 1 });
@@ -378,7 +456,8 @@ function compactOccupiedLoops(slots: Map<string, Slot>, variableMode: "none" | "
 }
 
 function getSlotRegion(id: string): SlotRegion {
-  const numeric = Number(id);
+  // "17a" and "27a" belong with 17 and 27.
+  const numeric = /^-?\d/.test(id) ? parseInt(id, 10) : Number(id);
 
   if (id.startsWith("unassigned")) {
     return "extra";
@@ -461,6 +540,11 @@ function getSlotPos(id: string, index: number) {
     return Number(`8${variableStem[1]}${variableStem[2].padStart(2, "0")}`);
   }
 
+  const published = PUBLISHED_ONLY_SLOTS.find((slot) => slot.id === id);
+  if (published) {
+    return published.pos;
+  }
+
   const classILoop = id.match(/^v(\d+)$/);
   if (classILoop) {
     return Number(`45${classILoop[1].padStart(2, "0")}`);
@@ -489,6 +573,9 @@ function initializeSlots() {
 
   rawCoordinates.forEach((coordinate, index) => {
     slots.set(coordinate.id, createSlot(coordinate.id, coordinate.x, coordinate.y, index));
+  });
+  PUBLISHED_ONLY_SLOTS.forEach((slot, index) => {
+    slots.set(slot.id, createSlot(slot.id, slot.x, slot.y, rawCoordinates.length + index));
   });
 
   return slots;
@@ -777,7 +864,7 @@ function slotToNode(slot: Slot): RnaNucleotide {
     sprinzlLabel: slot.id,
     region: slot.region,
     status: slot.occupied
-      ? (slot.id.startsWith("e") || slot.id.startsWith("v") || /[ab]$/.test(slot.id)
+      ? (slot.id.startsWith("e") || slot.id.startsWith("v") || /[abi]$/.test(slot.id)
           ? "inserted"
           : "present")
       : "missing",
@@ -786,12 +873,84 @@ function slotToNode(slot: Slot): RnaNucleotide {
   };
 }
 
-export function buildSprinzlTRnaLayout(
+function finishLayout(
+  slots: Map<string, Slot>,
   sequence: string[],
-  options: { runValidation?: boolean; dotBracket?: string } = {},
+  warnings: string[],
+  unassignedEntries: Array<{ parsedToken: ParsedSequenceToken; sequenceIndex: number }>,
+  renderMode: RnaRenderMode,
+  dotBracket?: string,
+): SprinzlLayoutResult {
+  const allNodes = [...slots.values()]
+    .filter((slot) => slot.enabled && slot.occupied)
+    .map(slotToNode)
+    .sort((left, right) => {
+      const leftOrder = left.slotOrder ?? Number.MAX_SAFE_INTEGER;
+      const rightOrder = right.slotOrder ?? Number.MAX_SAFE_INTEGER;
+      return leftOrder - rightOrder || left.pos - right.pos;
+    });
+  const dotBracketResult = dotBracket?.trim()
+    ? buildDotBracketStems(dotBracket, sequence.length, allNodes)
+    : null;
+  const stems = dotBracketResult?.stems ?? buildCanonicalStems(slots);
+
+  return {
+    mappedPositions: allNodes,
+    warnings: Array.from(new Set([...warnings, ...(dotBracketResult?.warnings ?? [])])),
+    unassignedExtraBases: unassignedEntries.map((entry) => entry.parsedToken.token),
+    renderMode,
+    stems,
+  };
+}
+
+function buildPublishedNumberingLayout(
+  sequence: string[],
+  parsedTokens: ParsedSequenceToken[],
+  labels: string[],
+  dotBracket?: string,
 ): SprinzlLayoutResult {
   const warnings: string[] = [];
+  const slots = initializeSlots();
+  const unassignedEntries: Array<{ parsedToken: ParsedSequenceToken; sequenceIndex: number }> = [];
+
+  parsedTokens.forEach((parsedToken) => {
+    const sequenceIndex = parsedToken.sequenceIndex;
+    if (!occupySlot(slots, labels[sequenceIndex - 1], parsedToken, sequenceIndex)) {
+      unassignedEntries.push({ parsedToken, sequenceIndex });
+    }
+  });
+
+  placePublishedNumbering(slots);
+
+  const tail = occupiedSlotIds(slots, ["74", "75", "76"]).length;
+  if (tail === 0) {
+    warnings.push("missing CCA tail");
+  } else if (tail < 3) {
+    warnings.push("partial CCA tail");
+  }
+  if (unassignedEntries.length > 0) {
+    warnings.push("unassigned extra bases");
+  }
+
+  return finishLayout(slots, sequence, warnings, unassignedEntries, "published_numbering", dotBracket);
+}
+
+/**
+ * `labels` gives the published position number of every token of `sequence`
+ * ("1" ... "76", "17a", "27a", "-1" ...). With it each base goes to the place
+ * of its number and nothing is guessed from the length of the sequence.
+ */
+export function buildSprinzlTRnaLayout(
+  sequence: string[],
+  options: { runValidation?: boolean; dotBracket?: string; labels?: string[] } = {},
+): SprinzlLayoutResult {
   const parsedTokens = parseSequenceWithModifications(sequence);
+
+  if (options.labels && options.labels.length === sequence.length && parsedTokens.length === sequence.length) {
+    return buildPublishedNumberingLayout(sequence, parsedTokens, options.labels, options.dotBracket);
+  }
+
+  const warnings: string[] = [];
   const slots = initializeSlots();
   const tailMap = getCcaTailMap(parsedTokens);
 
@@ -867,24 +1026,5 @@ export function buildSprinzlTRnaLayout(
     warnings.push("unassigned extra bases");
   }
 
-  const allNodes = [...slots.values()]
-    .filter((slot) => slot.enabled && slot.occupied)
-    .map(slotToNode)
-    .sort((left, right) => {
-      const leftOrder = left.slotOrder ?? Number.MAX_SAFE_INTEGER;
-      const rightOrder = right.slotOrder ?? Number.MAX_SAFE_INTEGER;
-      return leftOrder - rightOrder || left.pos - right.pos;
-    });
-  const dotBracketResult = options.dotBracket?.trim()
-    ? buildDotBracketStems(options.dotBracket, sequence.length, allNodes)
-    : null;
-  const stems = dotBracketResult?.stems ?? buildCanonicalStems(slots);
-
-  return {
-    mappedPositions: allNodes,
-    warnings: Array.from(new Set([...warnings, ...(dotBracketResult?.warnings ?? [])])),
-    unassignedExtraBases: unassignedEntries.map((entry) => entry.parsedToken.token),
-    renderMode: getRenderMode(sequence.length, variableMode),
-    stems,
-  };
+  return finishLayout(slots, sequence, warnings, unassignedEntries, getRenderMode(sequence.length, variableMode), options.dotBracket);
 }

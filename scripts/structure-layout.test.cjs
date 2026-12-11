@@ -34,6 +34,8 @@ execFileSync(
     "src/lib/viewport.ts",
     "src/lib/projectIO.ts",
     "src/lib/modificationDictionary.ts",
+    "src/lib/mtTrna.ts",
+    "src/lib/mtTrnaReferences.ts",
     "--outDir",
     outDir,
     "--module",
@@ -1840,6 +1842,212 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.deepEqual(result.errors, [], `a file saved as "${saved}" opens`);
     assert.equal(result.project.settings.theme, opened, `a file saved as "${saved}" opens as ${opened}`);
   }
+}
+
+// --- Human mitochondrial tRNAs: drawn by their published position numbers ----
+{
+  const { buildTrnaCloverleafLayout, matchMtTrnaReference, mtTrnaSequenceText } = require(
+    path.join(outDir, "mtTrna.js"),
+  );
+  const { MT_TRNA_REFERENCES } = require(path.join(outDir, "mtTrnaReferences.js"));
+  const trnaTemplate = getTemplateById("trna_classic", BUILTIN_TEMPLATES);
+
+  assert.equal(MT_TRNA_REFERENCES.length, 22, "the 22 tRNAs of human mitochondrial DNA");
+
+  const pairsOf = (structure) => {
+    const open = [];
+    const pairs = new Set();
+    [...structure].forEach((mark, index) => {
+      if (mark === "(") {
+        open.push(index);
+      } else if (mark === ")") {
+        pairs.add(`${open.pop()}-${index}`);
+      }
+    });
+    return pairs;
+  };
+  const difference = (left, right, labels) =>
+    [...left]
+      .filter((pair) => !right.has(pair))
+      .map((pair) => pair.split("-").map((index) => labels[Number(index)]).join("-"))
+      .sort();
+
+  // Pairs that the published sources do not agree on. Everything else must match exactly.
+  const versusTrnaDb = {
+    // tRNAdb closes the T loop with one more pair; the numbering has 54 and 60 in the loop.
+    "mt-tRNA-Pro": { drawnOnly: [], sourceOnly: ["54-60"] },
+    // The numbering gives a six-pair anticodon stem (27a-43a) and D-stem pair 13-22;
+    // tRNAdb aligns the D stem one base earlier.
+    "mt-tRNA-Ser(UCN)": { drawnOnly: ["13-22", "27a-43a"], sourceOnly: ["9-26"] },
+  };
+  const versusRnacentral = {
+    // The Rfam model counts A5·G68, U50·U64 and U51·U63, drawn here as dashed rows.
+    "mt-tRNA-Met": { drawnOnly: [], sourceOnly: ["5-68", "50-64", "51-63"] },
+    "mt-tRNA-Ser(UCN)": { drawnOnly: ["13-22", "27a-43a"], sourceOnly: ["9-26"] },
+  };
+  const agreed = { drawnOnly: [], sourceOnly: [] };
+
+  for (const reference of MT_TRNA_REFERENCES) {
+    const name = reference.id;
+    assert.equal(reference.labels.length, reference.sequence.length, `${name}: one number per base`);
+    assert.equal(reference.residues.length, reference.sequence.length, `${name}: one residue per base`);
+    assert.equal(new Set(reference.labels).size, reference.labels.length, `${name}: numbers are unique`);
+    assert.ok(reference.sequence.endsWith("CCA"), `${name}: mature sequence ends in CCA`);
+    assert.equal(reference.tRNAdb.structure.length, reference.sequence.length);
+
+    const plain = parseSequenceInput(mtTrnaSequenceText(reference, false));
+    const modified = parseSequenceInput(mtTrnaSequenceText(reference, true));
+    assert.equal(plain.join(""), reference.sequence);
+    assert.equal(modified.length, reference.sequence.length, `${name}: modified residues parse one per base`);
+    assert.equal(
+      parseSequenceWithModifications(modified).map((token) => token.base).join(""),
+      reference.sequence,
+      `${name}: every modified residue has the parent base of the reference`,
+    );
+
+    for (const tokens of [plain, modified, plain.slice(0, -3)]) {
+      const match = matchMtTrnaReference(tokens);
+      assert.equal(match?.reference.id, name, `${name}: recognised`);
+      assert.deepEqual(match.differences, []);
+      assert.deepEqual(match.labels, reference.labels.slice(0, tokens.length));
+    }
+
+    const layout = buildTrnaCloverleafLayout(modified);
+    const nodes = layout.mappedPositions;
+    assert.equal(layout.mtReference?.id, name);
+    assert.equal(layout.renderMode, "published_numbering");
+    assert.deepEqual(layout.warnings, [], `${name}: no warnings`);
+    assert.deepEqual(layout.unassignedExtraBases, [], `${name}: every base is drawn`);
+    assert.equal(nodes.length, reference.sequence.length);
+    assert.deepEqual(nodes.map((node) => node.positionLabel), reference.labels, `${name}: 5' to 3' order and numbers`);
+    assert.deepEqual(nodes.map((node) => node.sequenceIndex), nodes.map((_, index) => index + 1));
+    assert.equal(
+      nodes.filter((node) => node.modification).length,
+      reference.residues.filter((residue) => !/^[ACGU]$/.test(residue)).length,
+      `${name}: published modifications are kept`,
+    );
+
+    // One bubble per base needs room: no two bases closer than a bubble, no gap in the backbone.
+    nodes.forEach((node, index) => {
+      nodes.slice(index + 1).forEach((other) => {
+        const distance = Math.hypot(node.x - other.x, node.y - other.y);
+        assert.ok(distance >= 36, `${name}: ${node.positionLabel} and ${other.positionLabel} are ${distance.toFixed(1)} apart`);
+      });
+      const next = nodes[index + 1];
+      if (next) {
+        const step = Math.hypot(node.x - next.x, node.y - next.y);
+        assert.ok(step <= 90, `${name}: backbone step ${node.positionLabel} to ${next.positionLabel} is ${step.toFixed(0)}`);
+      }
+    });
+
+    // Pair lines against the two published structures.
+    const byPos = new Map(nodes.map((node) => [node.pos, node]));
+    const drawn = new Set(
+      layout.stems
+        .filter((stem) => stem.pairStatus !== "mismatch")
+        .map((stem) => `${byPos.get(stem.from).sequenceIndex - 1}-${byPos.get(stem.to).sequenceIndex - 1}`),
+    );
+    layout.stems.forEach((stem) => {
+      assert.equal(stem.style === "dashed", stem.pairStatus === "mismatch", `${name}: only facing bases that cannot pair are dashed`);
+    });
+    const compare = (source, expected, label) => {
+      const published = pairsOf(source);
+      assert.deepEqual(difference(drawn, published, reference.labels), [...expected.drawnOnly].sort(), `${name}: pairs drawn but not in ${label}`);
+      assert.deepEqual(difference(published, drawn, reference.labels), [...expected.sourceOnly].sort(), `${name}: pairs of ${label} not drawn`);
+    };
+    compare(reference.tRNAdb.structure, versusTrnaDb[name] ?? agreed, "tRNAdb");
+    if (reference.rnacentral) {
+      compare(reference.rnacentral.structure, versusRnacentral[name] ?? agreed, "RNAcentral");
+    } else {
+      assert.equal(name, "mt-tRNA-Ser(AGY)", "only mt-tRNA-Ser(AGY) has no RNAcentral diagram");
+    }
+
+    // In the editor: the tRNA preset recognises it, and the figure fits its canvas.
+    const project = syncProjectToSequence(createDefaultProject(), modified, trnaTemplate);
+    assert.equal(project.renderMode, "published_numbering");
+    assert.equal(project.nucleotides.length, reference.sequence.length);
+    project.nucleotides.forEach((node) => {
+      assert.ok(node.x > 40 && node.x < project.settings.canvasWidth - 40, `${name}: inside the canvas`);
+      assert.ok(node.y > 40 && node.y < project.settings.canvasHeight - 40, `${name}: inside the canvas`);
+    });
+  }
+
+  const reference = (name) => MT_TRNA_REFERENCES.find((entry) => entry.id === name);
+  const draw = (name) => buildTrnaCloverleafLayout(parseSequenceInput(mtTrnaSequenceText(reference(name), true)));
+  const node = (layout, label) => layout.mappedPositions.find((entry) => entry.positionLabel === label);
+
+  // mt-tRNA-Ser(AGY) has no D arm: one strand joins the acceptor stem to the anticodon stem.
+  const serAgy = draw("mt-tRNA-Ser(AGY)");
+  assert.deepEqual(
+    serAgy.mappedPositions.slice(7, 12).map((entry) => entry.positionLabel),
+    ["9", "23", "24", "25", "26"],
+  );
+  ["9", "23", "24", "25", "26"].forEach((label) => {
+    assert.ok(node(serAgy, label).x < node(serAgy, "7").x, `Ser(AGY) ${label} bows away from the junction`);
+    assert.ok(!serAgy.stems.some((stem) => stem.from === node(serAgy, label).pos || stem.to === node(serAgy, label).pos));
+  });
+
+  // mt-tRNA-Ser(UCN): six anticodon-stem pairs, 27a-43a next to the junction.
+  const serUcn = draw("mt-tRNA-Ser(UCN)");
+  assert.equal(node(serUcn, "27a").y, node(serUcn, "43a").y);
+  assert.equal(node(serUcn, "27").y - node(serUcn, "27a").y, 40);
+  assert.equal(node(serUcn, "31").y - node(serUcn, "27a").y, 200);
+  assert.ok(serUcn.stems.some((stem) => stem.from === node(serUcn, "27a").pos && stem.to === node(serUcn, "43a").pos));
+  assert.equal(node(serUcn, "8"), undefined);
+
+  // A stem one pair short (mt-tRNA-Phe has no 53 and 61): the loop closes on 52-62.
+  const phe = draw("mt-tRNA-Phe");
+  const pheLoop = ["54", "55", "56", "57", "58", "59", "60"].map((label) => node(phe, label));
+  assert.ok(pheLoop.every((entry) => entry.x > node(phe, "52").x), "T loop lies beyond its closing pair");
+  assert.ok(Math.abs(Math.hypot(pheLoop[0].x - node(phe, "52").x, pheLoop[0].y - node(phe, "52").y) - 40) < 2);
+
+  // Loops of 3 (mt-tRNA-Thr T loop) and 9 bases (mt-tRNA-Lys T loop, with 53i and 60i).
+  const lys = draw("mt-tRNA-Lys");
+  assert.deepEqual(
+    lys.mappedPositions.filter((entry) => entry.x > node(lys, "53").x && entry.y > 300 && entry.y < 520).length,
+    9,
+  );
+  assert.equal(node(lys, "34").modification, "tm5s2U");
+  assert.equal(node(draw("mt-tRNA-Met"), "34").modification, "f5C");
+  assert.equal(node(draw("mt-tRNA-Leu(UUR)"), "34").modification, "tm5U");
+
+  // mt-tRNA-His: G at -1, above position 1; the gene (no G-1, no CCA) is the same tRNA.
+  const his = draw("mt-tRNA-His");
+  assert.equal(his.mappedPositions[0].positionLabel, "-1");
+  assert.equal(node(his, "-1").x, node(his, "1").x);
+  assert.ok(node(his, "-1").y < node(his, "1").y);
+  const hisGene = matchMtTrnaReference(reference("mt-tRNA-His").sequence.slice(1, -3).split(""));
+  assert.equal(hisGene.reference.id, "mt-tRNA-His");
+  assert.equal(hisGene.labels[0], "1");
+  assert.equal(hisGene.labels.at(-1), "73");
+  assert.deepEqual(buildTrnaCloverleafLayout(reference("mt-tRNA-His").sequence.slice(1, -3).split("")).warnings, [
+    "missing CCA tail",
+  ]);
+
+  // A variant keeps the frame of its reference (m.3243A>G is A14G of mt-tRNA-Leu(UUR)).
+  const leu = reference("mt-tRNA-Leu(UUR)");
+  const variant = leu.sequence.split("");
+  assert.equal(variant[13], "A");
+  variant[13] = "G";
+  const variantLayout = buildTrnaCloverleafLayout(variant);
+  assert.equal(variantLayout.mtReference.id, "mt-tRNA-Leu(UUR)");
+  assert.equal(node(variantLayout, "14").base, "G");
+  assert.match(variantLayout.warnings[0], /^Position 14 differs from the mt-tRNA-Leu\(UUR\) reference/);
+  assert.deepEqual(
+    variantLayout.mappedPositions.map((entry) => [entry.x, entry.y]),
+    buildTrnaCloverleafLayout(leu.sequence.split("")).mappedPositions.map((entry) => [entry.x, entry.y]),
+  );
+
+  // DNA letters are read as RNA; unrelated tRNAs are left to the general frame.
+  assert.equal(matchMtTrnaReference(leu.sequence.replace(/U/g, "T").split("")).reference.id, "mt-tRNA-Leu(UUR)");
+  const cytosolic = "GCCGAAAUAGCUCAGUUGGGAGAGCGUUAGACUGAAGAUCUAAAGGUCCCUGGUUCGAUCCCGGGUUUCGGCACCA".split("");
+  assert.equal(matchMtTrnaReference(cytosolic), undefined);
+  assert.equal(buildTrnaCloverleafLayout(cytosolic).mtReference, undefined);
+  assert.deepEqual(
+    buildTrnaCloverleafLayout(cytosolic).mappedPositions,
+    buildSprinzlTRnaLayout(cytosolic).mappedPositions,
+    "a cytosolic tRNA is drawn as before",
+  );
 }
 
 console.log("structure layout tests passed");

@@ -32,7 +32,7 @@ import {
   usesPublishedDiagram,
 } from "@/lib/templates";
 import { getFigureViewBox, getViewportForProject } from "@/lib/viewport";
-import { buildSprinzlTRnaLayout } from "@/lib/sprinzl";
+import { buildTrnaCloverleafLayout, matchMtTrnaReference } from "@/lib/mtTrna";
 import type {
   RnaLabel,
   RnaNucleotide,
@@ -471,7 +471,7 @@ export function RNAEditor() {
       return;
     }
 
-    const result = buildSprinzlTRnaLayout(project.sequence, {
+    const result = buildTrnaCloverleafLayout(project.sequence, {
       runValidation: project.settings.runSprinzlValidation,
       dotBracket: secondaryStructureText,
     });
@@ -617,6 +617,8 @@ export function RNAEditor() {
     matchingPresetId && matchingPresetId !== project.templateId
       ? getTemplateById(matchingPresetId, templates) ?? null
       : null;
+  const mtReference =
+    project.templateId === "trna_classic" ? matchMtTrnaReference(project.sequence)?.reference ?? null : null;
   const referenceSequenceLength =
     referenceSequence &&
     (project.mappingWarnings?.length ?? 0) > 0 &&
@@ -756,6 +758,7 @@ export function RNAEditor() {
           transparentPng={transparentPng}
           referenceSequenceLength={referenceSequenceLength}
           suggestedTemplate={suggestedTemplate}
+          mtReference={mtReference}
           onTemplateChange={handleTemplateChange}
           onMoleculeTypeChange={(value) =>
             dispatch({ type: "update_molecule_type", moleculeType: value })

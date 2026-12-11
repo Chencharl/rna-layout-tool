@@ -49,6 +49,7 @@ export type RnaRenderMode =
   | "short_atypical"
   | "expanded_variable"
   | "long_variable_arm"
+  | "published_numbering"
   | "rrna_5s_template"
   | "rrna_5_8s_template"
   | "published_diagram_template"

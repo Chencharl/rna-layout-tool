@@ -8,6 +8,7 @@ type Coordinate = {
 };
 
 export const SPRINZL_SLOT_ORDER = [
+  "-1",
   "1",
   "2",
   "3",
@@ -38,6 +39,7 @@ export const SPRINZL_SLOT_ORDER = [
   "24",
   "25",
   "26",
+  "27a",
   "27",
   "28",
   "29",
@@ -55,6 +57,7 @@ export const SPRINZL_SLOT_ORDER = [
   "41",
   "42",
   "43",
+  "43a",
   "44",
   "45",
   "v1",
@@ -89,6 +92,7 @@ export const SPRINZL_SLOT_ORDER = [
   "51",
   "52",
   "53",
+  "53i",
   "54",
   "55",
   "56",
@@ -96,6 +100,7 @@ export const SPRINZL_SLOT_ORDER = [
   "58",
   "59",
   "60",
+  "60i",
   "61",
   "62",
   "63",
@@ -177,6 +182,100 @@ export function roundLoopPoints(
     const angle = start + (sweep * (index + 1)) / steps;
     return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };
   });
+}
+
+/**
+ * A single strand that joins two stems, drawn as one arc. Returns `count`
+ * positions between `start` and `end`, evenly spaced. When the bases fit on
+ * the straight line they are placed on it; otherwise the strand bows away from
+ * `awayFrom` (the middle of the junction) so that every step is `spacing` long.
+ * A long strand sweeps past a half circle and curls back toward the stems, so
+ * the whole arc is then slid outward until it keeps `clearance` from every
+ * point of `obstacles`, by at most `maxShift`.
+ */
+export function outwardArcPoints(
+  start: Point,
+  end: Point,
+  count: number,
+  spacing: number,
+  awayFrom: Point,
+  obstacles: ReadonlyArray<Point> = [],
+  clearance = 0,
+  maxShift = 0,
+): Point[] {
+  const chord = Math.hypot(end.x - start.x, end.y - start.y);
+  const segments = count + 1;
+
+  if (count <= 0 || chord === 0) {
+    return [];
+  }
+
+  if (segments * spacing <= chord) {
+    return Array.from({ length: count }, (_, index) => {
+      const fraction = (index + 1) / segments;
+      return {
+        x: start.x + (end.x - start.x) * fraction,
+        y: start.y + (end.y - start.y) * fraction,
+      };
+    });
+  }
+
+  // Half the angle one step subtends: sin(segments * a) / sin(a) = chord / spacing.
+  // The left side falls from `segments` to 0 on (0, pi / segments), so bisect.
+  const target = chord / spacing;
+  let low = 0;
+  let high = Math.PI / segments;
+  for (let iteration = 0; iteration < 60; iteration += 1) {
+    const middle = (low + high) / 2;
+    if (Math.sin(segments * middle) / Math.sin(middle) > target) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  const halfStep = (low + high) / 2;
+  const radius = spacing / (2 * Math.sin(halfStep));
+  const halfSweep = segments * halfStep;
+
+  const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  let outward = { x: -(end.y - start.y) / chord, y: (end.x - start.x) / chord };
+  if (outward.x * (middle.x - awayFrom.x) + outward.y * (middle.y - awayFrom.y) < 0) {
+    outward = { x: -outward.x, y: -outward.y };
+  }
+
+  // The centre lies behind the chord for arcs under a half circle, beyond it otherwise.
+  const centreOffset = radius * Math.cos(halfSweep);
+  const centre = { x: middle.x - outward.x * centreOffset, y: middle.y - outward.y * centreOffset };
+  const outwardAngle = Math.atan2(outward.y, outward.x);
+  const pointAt = (angle: number) => ({
+    x: centre.x + Math.cos(angle) * radius,
+    y: centre.y + Math.sin(angle) * radius,
+  });
+  const forward = pointAt(outwardAngle - halfSweep);
+  const direction =
+    Math.hypot(forward.x - start.x, forward.y - start.y) <= Math.hypot(forward.x - end.x, forward.y - end.y)
+      ? 1
+      : -1;
+
+  const arc = Array.from({ length: count }, (_, index) =>
+    pointAt(outwardAngle + direction * (2 * halfStep * (index + 1) - halfSweep)),
+  );
+
+  let shift = 0;
+  while (
+    shift < maxShift &&
+    arc.some((point) =>
+      obstacles.some(
+        (obstacle) =>
+          Math.hypot(point.x + outward.x * shift - obstacle.x, point.y + outward.y * shift - obstacle.y) <
+          clearance,
+      ),
+    )
+  ) {
+    shift += 4;
+  }
+
+  return arc.map((point) => ({ x: point.x + outward.x * shift, y: point.y + outward.y * shift }));
 }
 
 function roundLoopSlots(labels: string[], from: Point, to: Point, outward: Point) {

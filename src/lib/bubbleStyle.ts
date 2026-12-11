@@ -29,6 +29,11 @@ export const BUBBLE_LABEL_FONT_SIZE = 12;
 const SQUEEZED_DIRECTION_SHARE = 0.15;
 
 const ANTICODON_LABELS = new Set(["34", "35", "36"]);
+/**
+ * How far a base may sit off the line through its two neighbours and still
+ * count as part of a straight run. Loop bases are further off than this.
+ */
+const STRAIGHT_RUN_BEND = 7.2;
 
 function isDrawable(nucleotide: RnaNucleotide) {
   return nucleotide.visible !== false;
@@ -316,6 +321,23 @@ export function buildBubbleLabelLayout(
       const reference = partnerPoint ?? regionCentres.get(nucleotide.region ?? "unassigned") ?? figureCentre;
       let dx = origin.x - reference.x;
       let dy = origin.y - reference.y;
+
+      // An unpaired base on a straight run between two stems of a cloverleaf
+      // (8, 9, 26, a short variable region) has no loop to point away from:
+      // its label goes square to the strand, on the side away from the junction.
+      const index = drawable.indexOf(nucleotide);
+      const before = index > 0 ? positions.get(drawable[index - 1].pos) : undefined;
+      const after = index + 1 < drawable.length ? positions.get(drawable[index + 1].pos) : undefined;
+      if (!partnerPoint && nucleotide.sprinzlLabel !== undefined && before && after) {
+        const bend = Math.hypot(origin.x - (before.x + after.x) / 2, origin.y - (before.y + after.y) / 2);
+        const along = { x: after.x - before.x, y: after.y - before.y };
+        const length = Math.hypot(along.x, along.y);
+        if (bend < STRAIGHT_RUN_BEND && length >= 6) {
+          const side = (origin.x - figureCentre.x) * -along.y + (origin.y - figureCentre.y) * along.x >= 0 ? 1 : -1;
+          dx = side * -along.y;
+          dy = side * along.x;
+        }
+      }
 
       if (Math.hypot(dx, dy) < 6) {
         dx = origin.x - figureCentre.x;
