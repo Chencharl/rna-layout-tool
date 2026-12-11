@@ -32,8 +32,24 @@ function parseDelimitedSequence(input: string): string[] {
     .filter(Boolean);
 }
 
-function tokenizeKnownSequenceString(input: string): string[] {
+/**
+ * Patterns for a string written without separators. A longer name that is
+ * spelled as a one-letter code followed by more characters ("?C", where "?"
+ * alone is the code of m5C) is left out: in a run of one-letter codes it
+ * would swallow the next base and shift every later position by one. Such a
+ * name can still be entered with spaces or in brackets.
+ */
+function getUndelimitedPatterns(): string[] {
   const patterns = getKnownSequenceTokenPatterns();
+  const single = new Set(patterns.filter((pattern) => pattern.length === 1));
+
+  return patterns.filter(
+    (pattern) => pattern.length === 1 || !(single.has(pattern[0]) && /^[^A-Za-z0-9]/.test(pattern)),
+  );
+}
+
+function tokenizeKnownSequenceString(input: string): string[] {
+  const patterns = getUndelimitedPatterns();
   const tokens: string[] = [];
   let cursor = 0;
 

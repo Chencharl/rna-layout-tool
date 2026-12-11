@@ -2,9 +2,15 @@ import {
   filterCurrentAnnotations,
 } from "./biology";
 import { getRenderableBase } from "./annotations";
-import { DIAGRAM_BUBBLE_SPACING } from "./publishedDiagram";
-import { buildRrna5SLayout, RRNA_5S_TEMPLATE_ROWS } from "./rrna5s";
-import { buildRrna5_8sLayout, RRNA_5_8S_CANONICAL_LENGTH } from "./rrna5_8s";
+import { DIAGRAM_BUBBLE_SPACING, DIAGRAM_MARGIN } from "./publishedDiagram";
+import { buildRrna5SLayout, RRNA_5S_REFERENCE_SEQUENCE, RRNA_5S_TEMPLATE_ROWS } from "./rrna5s";
+import {
+  buildRrna5_8sLayout,
+  RRNA_5_8S_CANONICAL_LENGTH,
+  RRNA_5_8S_REFERENCE_SEQUENCE,
+} from "./rrna5_8s";
+import { buildSnrnaLayout, getSnrnaDiagram } from "./snrna";
+import { SNRNA_DIAGRAMS } from "./snrnaDiagrams";
 import { buildSprinzlTRnaLayout } from "./sprinzl";
 import type { RnaNucleotide, RnaProject, RnaStem, RnaTemplate } from "./types";
 
@@ -207,6 +213,21 @@ const RRNA_5_8S_TEMPLATE: RnaTemplate = {
   stems: [],
 };
 
+/** One preset per published snRNA / snoRNA diagram; see snrna.ts. */
+const SNRNA_TEMPLATES: RnaTemplate[] = SNRNA_DIAGRAMS.map((diagram) => {
+  const [name, kind] = diagram.label.split(" ");
+
+  return {
+    id: diagram.id,
+    name: `${kind} ${name} Secondary Structure`,
+    moleculeType: "snRNA",
+    length: diagram.sequence.length,
+    numberingMode: "raw",
+    nucleotides: [],
+    stems: [],
+  };
+});
+
 const FREE_CANVAS_TEMPLATE: RnaTemplate = {
   id: "free_canvas",
   name: "Free canvas",
@@ -246,8 +267,67 @@ export const BUILTIN_TEMPLATES: RnaTemplate[] = [
   MIRNA_HAIRPIN_TEMPLATE,
   RRNA_5S_TEMPLATE,
   RRNA_5_8S_TEMPLATE,
+  ...SNRNA_TEMPLATES,
   FREE_CANVAS_TEMPLATE,
 ];
+
+/** Presets whose base positions come from a published diagram, not from a layout rule. */
+export function usesPublishedDiagram(templateId: string): boolean {
+  return (
+    templateId === "rrna_5s_secondary_structure" ||
+    templateId === "rrna_5_8s_secondary_structure" ||
+    getSnrnaDiagram(templateId) !== undefined
+  );
+}
+
+/**
+ * Preset whose reference sequence equals `sequence` (modified residues are
+ * compared by their parent base), if there is one.
+ */
+export function findReferencePreset(sequence: string[]): string | undefined {
+  if (sequence.length < 60) {
+    return undefined;
+  }
+
+  const bases = sequence
+    .map((token) => getRenderableBase(token).toUpperCase().replace("T", "U"))
+    .join("");
+
+  if (bases === RRNA_5S_REFERENCE_SEQUENCE) {
+    return "rrna_5s_secondary_structure";
+  }
+  if (bases === RRNA_5_8S_REFERENCE_SEQUENCE) {
+    return "rrna_5_8s_secondary_structure";
+  }
+
+  return SNRNA_DIAGRAMS.find((diagram) => diagram.sequence === bases)?.id;
+}
+
+export const DEFAULT_CANVAS = { width: 1280, height: 980 };
+
+/**
+ * Canvas size for a figure: the default size, or larger where the figure plus
+ * its margin needs more room. It depends only on the figure, so the same
+ * figure always gets the same canvas, whatever was on it before.
+ */
+export function fitCanvasToFigure(project: RnaProject): RnaProject {
+  // snRNA presets bring their own canvas, shaped like the figure (see snrna.ts).
+  if (getSnrnaDiagram(project.templateId)) {
+    return project;
+  }
+
+  const drawn = project.nucleotides.filter((nucleotide) => nucleotide.visible !== false);
+  const maxX = Math.max(0, ...drawn.map((nucleotide) => nucleotide.x));
+  const maxY = Math.max(0, ...drawn.map((nucleotide) => nucleotide.y));
+  const canvasWidth = Math.max(DEFAULT_CANVAS.width, Math.ceil(maxX + DIAGRAM_MARGIN));
+  const canvasHeight = Math.max(DEFAULT_CANVAS.height, Math.ceil(maxY + DIAGRAM_MARGIN));
+
+  if (canvasWidth === project.settings.canvasWidth && canvasHeight === project.settings.canvasHeight) {
+    return project;
+  }
+
+  return { ...project, settings: { ...project.settings, canvasWidth, canvasHeight } };
+}
 
 export function getTemplateById(
   templateId: string,
@@ -410,7 +490,7 @@ function preservePositionLabels(
 }
 
 /**
- * Spacing an rRNA preset is drawn at. The figure is the published drawing in
+ * Spacing an rRNA or snRNA preset is drawn at. The figure is the published drawing in
  * every theme; the Bubble theme only draws it larger, so that one circle per
  * base fits. `undefined` means the preset's own text spacing.
  */
@@ -418,19 +498,29 @@ function rrnaSpacingForTheme(settings: RnaProject["settings"]): number | undefin
   return settings.theme === "bubble" ? DIAGRAM_BUBBLE_SPACING : undefined;
 }
 
-/** Canvas grown, never shrunk, to hold an rRNA figure. */
-function fitCanvasToRrna(
-  settings: RnaProject["settings"],
-  layout: { recommendedCanvasWidth: number; recommendedCanvasHeight: number },
-): RnaProject["settings"] {
-  return {
-    ...settings,
-    canvasWidth: Math.max(settings.canvasWidth, layout.recommendedCanvasWidth),
-    canvasHeight: Math.max(settings.canvasHeight, layout.recommendedCanvasHeight),
-  };
+/**
+ * The cloverleaf has a place for a tRNA only. When part of a sequence has no
+ * place in it, say so in plain words ahead of the layout's own short notes.
+ */
+function withUndrawnBasesWarning(warnings: string[], undrawn: string[], total: number): string[] {
+  if (undrawn.length === 0) {
+    return warnings;
+  }
+
+  return [
+    `${undrawn.length} of ${total} bases have no place in the tRNA cloverleaf and are not drawn. Choose the layout that matches this RNA, or Free canvas.`,
+    ...warnings,
+  ];
 }
 
 export function remapProjectToTemplate(
+  project: RnaProject,
+  template: RnaTemplate,
+): RnaProject {
+  return fitCanvasToFigure(remapToTemplate(project, template));
+}
+
+function remapToTemplate(
   project: RnaProject,
   template: RnaTemplate,
 ): RnaProject {
@@ -453,7 +543,7 @@ export function remapProjectToTemplate(
       nucleotides: renderedNodes,
       stems: renderedStems,
       labels: preservedLabels,
-      mappingWarnings: layout.warnings,
+      mappingWarnings: withUndrawnBasesWarning(layout.warnings, layout.unassignedExtraBases, project.sequence.length),
       renderMode: layout.renderMode,
       unassignedExtraBases: layout.unassignedExtraBases,
     };
@@ -474,7 +564,6 @@ export function remapProjectToTemplate(
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5s_template",
       unassignedExtraBases: [],
-      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 
@@ -493,7 +582,30 @@ export function remapProjectToTemplate(
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5_8s_template",
       unassignedExtraBases: [],
-      settings: fitCanvasToRrna(project.settings, layout),
+    };
+  }
+
+  const snrnaDiagram = getSnrnaDiagram(template.id);
+  if (snrnaDiagram) {
+    const layout = buildSnrnaLayout(snrnaDiagram, project.sequence, rrnaSpacingForTheme(project.settings));
+    const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, layout.nucleotides);
+
+    return {
+      ...project,
+      moleculeType: "snRNA",
+      numberingMode: template.numberingMode ?? project.numberingMode,
+      templateId: template.id,
+      nucleotides: layout.nucleotides,
+      stems: layout.stems,
+      labels: preservedLabels,
+      mappingWarnings: layout.warnings,
+      renderMode: "published_diagram_template",
+      unassignedExtraBases: [],
+      settings: {
+        ...project.settings,
+        canvasWidth: layout.recommendedCanvasWidth,
+        canvasHeight: layout.recommendedCanvasHeight,
+      },
     };
   }
 
@@ -535,6 +647,14 @@ export function syncProjectToSequence(
   nextSequence: string[],
   template: RnaTemplate,
 ): RnaProject {
+  return fitCanvasToFigure(syncToSequence(project, nextSequence, template));
+}
+
+function syncToSequence(
+  project: RnaProject,
+  nextSequence: string[],
+  template: RnaTemplate,
+): RnaProject {
   if (template.id === "trna_classic") {
     const layout = buildSprinzlTRnaLayout(nextSequence, {
       runValidation: project.settings.runSprinzlValidation,
@@ -553,7 +673,7 @@ export function syncProjectToSequence(
       nucleotides: labeledNodes,
       stems: renderedStems,
       labels: preservedLabels,
-      mappingWarnings: layout.warnings,
+      mappingWarnings: withUndrawnBasesWarning(layout.warnings, layout.unassignedExtraBases, nextSequence.length),
       renderMode: layout.renderMode,
       unassignedExtraBases: layout.unassignedExtraBases,
     };
@@ -579,7 +699,6 @@ export function syncProjectToSequence(
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5s_template",
       unassignedExtraBases: [],
-      settings: fitCanvasToRrna(project.settings, layout),
     };
   }
 
@@ -603,7 +722,34 @@ export function syncProjectToSequence(
       mappingWarnings: layout.warnings,
       renderMode: "rrna_5_8s_template",
       unassignedExtraBases: [],
-      settings: fitCanvasToRrna(project.settings, layout),
+    };
+  }
+
+  const snrnaDiagram = getSnrnaDiagram(template.id);
+  if (snrnaDiagram) {
+    const layout = buildSnrnaLayout(snrnaDiagram, nextSequence, rrnaSpacingForTheme(project.settings));
+    // Manual tick labels are only carried over within the same preset and length.
+    const previousNodes =
+      project.templateId === template.id && project.sequence.length === nextSequence.length
+        ? project.nucleotides
+        : [];
+    const labeledNodes = preservePositionLabels(layout.nucleotides, previousNodes);
+    const preservedLabels = filterCurrentAnnotationsForNodes(project.labels, labeledNodes);
+
+    return {
+      ...project,
+      sequence: nextSequence,
+      nucleotides: labeledNodes,
+      stems: layout.stems,
+      labels: preservedLabels,
+      mappingWarnings: layout.warnings,
+      renderMode: "published_diagram_template",
+      unassignedExtraBases: [],
+      settings: {
+        ...project.settings,
+        canvasWidth: layout.recommendedCanvasWidth,
+        canvasHeight: layout.recommendedCanvasHeight,
+      },
     };
   }
 

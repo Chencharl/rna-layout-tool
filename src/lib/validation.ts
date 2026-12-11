@@ -132,9 +132,10 @@ export function validateTemplateJson(candidate: unknown): string[] {
     candidate.moleculeType !== "tRNA" &&
     candidate.moleculeType !== "mRNA" &&
     candidate.moleculeType !== "rRNA" &&
+    candidate.moleculeType !== "snRNA" &&
     candidate.moleculeType !== "custom"
   ) {
-    errors.push("Template moleculeType must be tRNA, mRNA, rRNA, or custom.");
+    errors.push("Template moleculeType must be tRNA, mRNA, rRNA, snRNA, or custom.");
   }
 
   if (candidate.length !== undefined && typeof candidate.length !== "number") {

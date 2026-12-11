@@ -16,6 +16,8 @@ type RNAToolbarProps = {
   transparentPng: boolean;
   /** Length of the built-in reference sequence when the preset has one and the input does not fit. */
   referenceSequenceLength: number | null;
+  /** Preset whose reference sequence is the one on the canvas, when that is not the current preset. */
+  suggestedTemplate: RnaTemplate | null;
   onTemplateChange: (value: string) => void;
   onMoleculeTypeChange: (value: RnaProject["moleculeType"]) => void;
   onSequenceChange: (value: string) => void;
@@ -31,7 +33,6 @@ type RNAToolbarProps = {
 };
 
 const THEMES: Array<{ value: RnaProject["settings"]["theme"]; label: string }> = [
-  { value: "light", label: "Light" },
   { value: "publication", label: "Publication" },
   { value: "bubble", label: "Bubble" },
 ];
@@ -44,6 +45,7 @@ export function RNAToolbar({
   secondaryStructureText,
   transparentPng,
   referenceSequenceLength,
+  suggestedTemplate,
   onTemplateChange,
   onMoleculeTypeChange,
   onSequenceChange,
@@ -93,6 +95,7 @@ export function RNAToolbar({
               <option value="tRNA">tRNA</option>
               <option value="mRNA">mRNA</option>
               <option value="rRNA">rRNA</option>
+              <option value="snRNA">snRNA / snoRNA</option>
               <option value="custom">Custom</option>
             </select>
           </label>
@@ -122,6 +125,22 @@ export function RNAToolbar({
             Open dictionary
           </button>
         </p>
+
+        {suggestedTemplate ? (
+          <div className="notice warning">
+            <p>
+              This sequence is the reference of the {suggestedTemplate.name} preset, which draws it
+              on its published diagram.
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => onTemplateChange(suggestedTemplate.id)}
+            >
+              Switch to {suggestedTemplate.name}
+            </button>
+          </div>
+        ) : null}
 
         {warnings.length > 0 ? (
           <div className="notice warning">
