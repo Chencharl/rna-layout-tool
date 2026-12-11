@@ -1983,9 +1983,19 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     ["9", "23", "24", "25", "26"],
   );
   ["9", "23", "24", "25", "26"].forEach((label) => {
-    assert.ok(node(serAgy, label).x < node(serAgy, "7").x, `Ser(AGY) ${label} bows away from the junction`);
+    assert.equal(node(serAgy, label).x, node(serAgy, "7").x, `Ser(AGY) ${label} continues the acceptor column`);
     assert.ok(!serAgy.stems.some((stem) => stem.from === node(serAgy, label).pos || stem.to === node(serAgy, label).pos));
   });
+  // Without a D arm the anticodon stem stands straight under the acceptor stem.
+  assert.equal(node(serAgy, "27").x, node(serAgy, "7").x);
+  assert.equal(node(serAgy, "43").x, node(serAgy, "66").x);
+
+  // The T stem follows the acceptor stem closely in every one of the 22.
+  for (const entry of MT_TRNA_REFERENCES) {
+    const layout = draw(entry.id);
+    const gap = Math.hypot(node(layout, "66").x - node(layout, "65").x, node(layout, "66").y - node(layout, "65").y);
+    assert.ok(gap < 62, `${entry.id}: 65 is ${gap.toFixed(0)} from 66`);
+  }
 
   // mt-tRNA-Ser(UCN): six anticodon-stem pairs, 27a-43a next to the junction.
   const serUcn = draw("mt-tRNA-Ser(UCN)");

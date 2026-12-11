@@ -369,6 +369,37 @@ function placeHairpinLoop(slots: Map<string, Slot>, hairpin: Hairpin) {
   return true;
 }
 
+/**
+ * A tRNA without a D arm has nothing to its left: the anticodon stem stands
+ * straight under the acceptor stem, and the bases that replace the D arm run
+ * down between them in the same column.
+ */
+const THREE_ARM_FRAME = {
+  tArm: { x: -22, y: -22 },
+  anticodonArm: { x: 20, y: 40 },
+};
+
+/**
+ * Where the arms sit when every base has a published number. The T stem is
+ * drawn next to the acceptor stem, which it follows without a base between
+ * them, and the anticodon stem moves with it so the variable region keeps
+ * its room.
+ */
+const FOUR_ARM_FRAME = {
+  tArm: { x: -22, y: -22 },
+  anticodonArm: { x: -18, y: -4 },
+};
+
+function shiftSlots(slots: Map<string, Slot>, slotIds: string[], by: { x: number; y: number }) {
+  slotIds.forEach((slotId) => {
+    const slot = slots.get(slotId);
+    if (slot) {
+      slot.x += by.x;
+      slot.y += by.y;
+    }
+  });
+}
+
 function junctionCentre(slots: Map<string, Slot>) {
   const junction = JUNCTION_SLOTS.map((slotId) => slots.get(slotId)).filter(
     (slot): slot is Slot => Boolean(slot),
@@ -401,6 +432,11 @@ function placePublishedNumbering(slots: Map<string, Slot>) {
   const anticodonStart = isOccupied("27a") ? "27a" : "27";
   const anticodonEnd = isOccupied("43a") ? "43a" : "43";
 
+  if ([0, 1, 2, 3].some((row) => isOccupied(D_HAIRPIN.fivePrime[row]) && isOccupied(D_HAIRPIN.threePrime[row]))) {
+    shiftSlots(slots, [...T_HAIRPIN.fivePrime, ...T_HAIRPIN.threePrime, ...T_HAIRPIN.loop], FOUR_ARM_FRAME.tArm);
+    shiftSlots(slots, [...ANTICODON_HAIRPIN.fivePrime, ...ANTICODON_HAIRPIN.threePrime, ...ANTICODON_HAIRPIN.loop], FOUR_ARM_FRAME.anticodonArm);
+  }
+
   const linker = occupiedSlotIds(slots, ["8", "9"]);
   const eight = slots.get("8");
   const nine = slots.get("9");
@@ -410,9 +446,17 @@ function placePublishedNumbering(slots: Map<string, Slot>) {
     if (linker.length === 1 && eight && nine) {
       setSlotPoint(slots, linker[0], { x: (eight.x + nine.x) / 2, y: (eight.y + nine.y) / 2 });
     }
+    // 26 sits midway between the D stem and the anticodon stem.
+    const dEnd = slots.get("25");
+    const anticodonTop = slots.get(anticodonStart);
+    if (dEnd && anticodonTop && isOccupied("25")) {
+      setSlotPoint(slots, "26", { x: (dEnd.x + anticodonTop.x) / 2, y: (dEnd.y + anticodonTop.y) / 2 });
+    }
   } else {
     // No D arm: the bases between the acceptor stem and the anticodon stem
     // are one strand.
+    shiftSlots(slots, [...T_HAIRPIN.fivePrime, ...T_HAIRPIN.threePrime, ...T_HAIRPIN.loop], THREE_ARM_FRAME.tArm);
+    shiftSlots(slots, [...ANTICODON_HAIRPIN.fivePrime, ...ANTICODON_HAIRPIN.threePrime, ...ANTICODON_HAIRPIN.loop], THREE_ARM_FRAME.anticodonArm);
     const start = slots.get("7");
     const end = slots.get(anticodonStart);
     const strand = occupiedSlotIds(slots, [
