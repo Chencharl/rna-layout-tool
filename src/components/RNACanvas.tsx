@@ -824,6 +824,28 @@ export function RNACanvas({
                 );
               }
 
+              if (stem.pairStatus === "custom") {
+                // A pair that is neither Watson-Crick nor G·U (A·A, G·A, A·C):
+                // an open circle, as in the Bubble theme, not the line of a Watson-Crick pair.
+                return (
+                  <circle
+                    key={`${stem.from}-${stem.to}`}
+                    cx={(from.x + to.x) / 2}
+                    cy={(from.y + to.y) / 2}
+                    r="2.6"
+                    fill={theme.background}
+                    stroke={theme.accent}
+                    strokeWidth="1.3"
+                    pointerEvents={mode === "edit-bonds" ? "visible" : "none"}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onRemoveStem(stem);
+                    }}
+                  />
+                );
+              }
+
               return (
                 <line
                   key={`${stem.from}-${stem.to}`}

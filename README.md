@@ -44,16 +44,16 @@ Every preset figure is checked against a published secondary-structure diagram o
 | --- | --- | --- |
 | Human 5S rRNA | RNAcentral [URS000002B0D5](https://rnacentral.org/rna/URS000002B0D5/9606), drawn by R2DT from the Comparative RNA Web Site (CRW) template `d.5.e.B.taurus` | Pairing and the position of every base |
 | Human 5.8S rRNA | RNAcentral [URS00006CE1FB](https://rnacentral.org/rna/URS00006CE1FB/9606), drawn by R2DT from the RiboVision template `HS_LSU_3D` | Pairing and the position of every base |
-| Human U1 snRNA (164 nt) | RNAcentral [URS000032B6B6](https://rnacentral.org/rna/URS000032B6B6/9606), drawn by R2DT from Rfam `RF00003` | Pairing and the position of every base |
+| Human U1 snRNA (164 nt) | RNAcentral [URS000032B6B6](https://rnacentral.org/rna/URS000032B6B6/9606), drawn by R2DT from Rfam `RF00003`. Pairs corrected to Fig. 1-figure supplement 2A of Kondo et al. 2015, eLife 4:e04986, [doi:10.7554/eLife.04986](https://doi.org/10.7554/eLife.04986) | The position of every base outside the junction; pairing from the eLife figure (three pairs differ from the RNAcentral diagram) |
 | Human U2 snRNA (188 nt) | RNAcentral [URS00003EE995](https://rnacentral.org/rna/URS00003EE995/9606), Rfam `RF00004` | Pairing and the position of every base |
-| Human U4 snRNA (144 nt) | RNAcentral [URS00003F07BD](https://rnacentral.org/rna/URS00003F07BD/9606), Rfam `RF00015` | Pairing and the position of every base |
+| Human U4 snRNA (144 nt) | RNAcentral [URS00003F07BD](https://rnacentral.org/rna/URS00003F07BD/9606), Rfam `RF00015`. 3′ stem-loop from Fig. 1 of Wersig & Bindereif 1990, Nucleic Acids Res 18:6223-6229, [doi:10.1093/nar/18.21.6223](https://doi.org/10.1093/nar/18.21.6223) | Pairing and the position of bases 1 to 126; the 3′ stem-loop (127 to 144) is added from the 1990 figure |
 | Human U5 snRNA (116 nt) | RNAcentral [URS00006D109F](https://rnacentral.org/rna/URS00006D109F/9606), Rfam `RF00020` | Pairing and the position of every base |
-| Human U6 snRNA (106 nt) | RNAcentral [URS000035C796](https://rnacentral.org/rna/URS000035C796/9606), Rfam `RF00026` | Pairing and the position of every base |
+| Human U6 snRNA (106 nt) | Sequence: RNAcentral [URS000035C796](https://rnacentral.org/rna/URS000035C796/9606). Structure: Fig. 4 (Human U6) of Didychuk, Butcher & Brow 2018, RNA 24:437-460, [doi:10.1261/rna.065136.117](https://doi.org/10.1261/rna.065136.117) | Pairing and the arrangement of the helices; base positions are the tool's own, laid out after that figure |
 | Human U8 snoRNA (136 nt) | RNAcentral [URS000075D637](https://rnacentral.org/rna/URS000075D637/9606), Rfam `RF00096` | Pairing and the position of every base |
 | tRNA cloverleaf (examples: yeast and human tRNA-Phe) | RNAcentral [URS000011107D](https://rnacentral.org/rna/URS000011107D/4932) and [URS000029CCC5](https://rnacentral.org/rna/URS000029CCC5/9606), drawn by R2DT from the GtRNAdb template `E_Phe` | Pairing and the arrangement of the arms; base positions are the tool's own Sprinzl slots |
 | Human mitochondrial tRNAs (22) | Position numbers and modifications: Suzuki et al. 2020, Supplementary Data 4. Pairing checked against tRNAdb release 2026.2 and the RNAcentral diagrams (R2DT, GtRNAdb mitochondrial templates) | The position number of every base, hence which bases pair and how long each loop is; base positions are the tool's own cloverleaf |
 
-For the rRNA, snRNA and snoRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position.
+For the rRNA, snRNA and snoRNA figures the tool does not arrange anything: each base sits where the published diagram puts it, and the diagram is only scaled, by one factor, to the size the theme needs. The tests check this position by position. U6 snRNA is the one exception; the snRNA notes below say why.
 
 Sources: R2DT ([doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)), CRW ([doi:10.1186/1471-2105-3-2](https://doi.org/10.1186/1471-2105-3-2)), RiboVision ([doi:10.1039/c3fd00126a](https://doi.org/10.1039/c3fd00126a)), Rfam ([doi:10.1093/nar/gkae1023](https://doi.org/10.1093/nar/gkae1023)), GtRNAdb ([doi:10.1093/nar/gkv1309](https://doi.org/10.1093/nar/gkv1309)), MODOMICS ([doi:10.1093/nar/gkaf1284](https://doi.org/10.1093/nar/gkaf1284)), Suzuki et al. 2020 ([doi:10.1038/s41467-020-18068-6](https://doi.org/10.1038/s41467-020-18068-6), CC BY 4.0), tRNAdb ([doi:10.1093/nar/gkag1130](https://doi.org/10.1093/nar/gkag1130), CC BY 4.0), human mitochondrial DNA reference sequence GenBank NC_012920.1. RNAcentral releases its data under CC0.
 
@@ -167,21 +167,54 @@ Two things differ from the published diagram, both at the ends. Its template sta
 
 ## snRNA and snoRNA Notes
 
-The six presets draw the human reference sequences on the diagrams RNAcentral publishes for them. Those diagrams follow the consensus structure of the Rfam family, so a figure shows the pairs of that consensus and nothing else:
+The presets draw the human reference sequences on the diagrams RNAcentral publishes for them. Those diagrams follow the consensus structure of the Rfam family, which is built for the whole family and not for the human RNA alone. Each one was therefore compared with the Rfam seed alignment and with a secondary structure of the human RNA in the literature; U2, U5 and U8 are drawn as published, U1 and U4 are corrected and U6 is drawn from a figure in the literature (see below):
 
 | Preset | Length | Pairs (Watson-Crick + G·U) | Shape of the published diagram |
 | --- | --- | --- | --- |
 | U1 snRNA | 164 nt | 45 (40 + 5) | four-way junction of stem-loops 1 to 3, then stem-loop 4 |
 | U2 snRNA | 188 nt | 41 (38 + 3) | stem-loops along one long strand |
-| U4 snRNA | 144 nt | 21 (20 + 1) | two stem-loops along one long strand |
+| U4 snRNA | 144 nt | 28 (27 + 1) | three stem-loops along one long strand: 5′ stem-loop, central stem-loop, 3′ stem-loop |
 | U5 snRNA | 116 nt | 30 (28 + 2) | one long stem-loop with internal loops, then a short 3′ stem-loop |
-| U6 snRNA | 106 nt | 5 (5 + 0) | the 5′ stem-loop, then a single strand |
+| U6 snRNA | 106 nt | 29 (16 + 4, and 9 other) | 5′ stem-loop, then the telestem with the internal stem-loop on top of it, the asymmetric bulge to their left, and the 3′ tail |
 | U8 snoRNA | 136 nt | 24 (22 + 2) | three stem-loops along one long strand |
 
-Two things follow from using the consensus as published:
+U2, U4 and U8 are long, flat figures. The canvas takes the shape of the figure; zoom in and pan to work on one part.
 
-- U6 is drawn with its 5′ stem-loop only. The Rfam consensus for U6 has no other helix, so the internal stem-loop known from the literature is not in the published diagram and is not drawn. Pairs can be added by hand with `Edit pairs`.
-- U2, U4, U6 and U8 are long, flat figures (U6 is about 90 bases wide and 8 high). The canvas takes the shape of the figure; zoom in and pan to work on one part.
+In the snRNPs, U4 pairs with U6 (stems I and II) and U2 and U6 pair in the spliceosome. A figure of one RNA cannot show pairs with another RNA, so those bases are drawn unpaired.
+
+### U1 and U4 snRNA
+
+**U1.** The secondary structure of human U1 drawn from the crystal structures of U1 snRNP (Kondo, Oubridge, van Roon & Nagai 2015, eLife 4:e04986, [doi:10.7554/eLife.04986](https://doi.org/10.7554/eLife.04986), [Fig. 1-figure supplement 2A](https://elifesciences.org/articles/04986/figures)) has the same helix H and the same four stem-loops as the RNAcentral diagram, and differs from it in three places. The preset follows the eLife figure:
+
+| Place | RNAcentral diagram (Rfam consensus) | eLife figure, drawn here |
+| --- | --- | --- |
+| Four-way junction | G16 pairs with C48, as the last pair of stem-loop 1 | C48 pairs with G91, as the first pair of stem-loop 2; G16 is unpaired |
+| Stem-loop 2, lower internal loop | G54 pairs with C86 | C53 G54 A55 and G84 A85 C86 are unpaired |
+| Stem-loop 3 | C98 and G110 unpaired, inside the helix | C98 pairs with G110 |
+
+Both structures have 45 pairs, 40 Watson-Crick and 5 G·U. Positions 1 to 47 and 119 to 164 are where RNAcentral draws them. Stem-loops 2 and 3 keep the published drawing and are each moved as one piece, by less than one base step, so that they meet stem-loop 1 at the junction; C48 and G91 continue the helix of stem-loop 2 by one pair, and the upper part of stem-loop 3 is moved up by a fifth of a step to seat the pair 98–110.
+
+**U4.** The Rfam `RF00015` seed consensus has a stem-loop after the Sm site, and the seed alignment contains this very sequence, but the RNAcentral diagram draws bases 127 to 144 as a single strand. The secondary structure of human U4 in Fig. 1 of Wersig & Bindereif 1990 (Nucleic Acids Res 18:6223-6229, [doi:10.1093/nar/18.21.6223](https://doi.org/10.1093/nar/18.21.6223)) shows it as the 3′ stem-loop: 127–144, 128–143, 129–142, 130–141, 131–140, 132–139, 133–138, all Watson-Crick, with the loop U134 A135 C136 G137. The preset adds these seven pairs (the inner four are the ones in the Rfam seed consensus). Positions 1 to 126 are where RNAcentral draws them; the stem-loop stands on the strand after the Sm site in the same way as the central stem-loop before it. The U4 of that figure has one more G at the 3′ end than the 144-nt reference used here.
+
+### U6 snRNA
+
+The Rfam consensus for U6 (`RF00026`) has one helix, the first five pairs of the 5′ stem-loop, so the RNAcentral diagram of U6 is that helix followed by a single strand of 87 bases. The preset therefore follows the secondary structure of human U6 drawn in Fig. 4 of Didychuk, Butcher & Brow, *The life of U6 small nuclear RNA, from cradle to grave*, RNA 2018;24:437-460 ([doi:10.1261/rna.065136.117](https://doi.org/10.1261/rna.065136.117); [the figure](https://pmc.ncbi.nlm.nih.gov/articles/PMC5855946/figure/RNA065136DIDF4/)):
+
+| Element | Positions | Pairs as printed in the figure |
+| --- | --- | --- |
+| 5′ stem-loop | 1 to 19 | 1–19, 2–18, 3–17, 4–16, 5–15, 7–14, 8–13; C6 bulged, loop 9 to 12 |
+| Telestem | 24 to 34 with 85 to 95 | A30–U89; G·U: 26–93, 31–88, 33–86, 34–85; other: A24·G95, A27·A92, A28·A91, A29·G90; C25/C94 and U32/C87 face each other without a pair |
+| Asymmetric bulge | 35 to 52 | unpaired; A83 and A84 are unpaired on the other strand |
+| Internal stem-loop | 53 to 82 | 54–81, 55–80, 57–78, 58–77, 60–75, 62–72, 63–71, 64–70; other: A53·A82, A56·C79, G59·A76, C61·A73, G65·A69; U74 bulged, loop 66 to 68 |
+| 3′ tail | 96 to 106 | unpaired |
+
+What is and is not taken from that figure:
+
+- The pairs are those of the figure, read from it base by base; the tests list them one by one. A Watson-Crick pair is a line, a G·U pair a filled dot (Bubble) or a green line (Publication), any other pair an open circle, as the figure marks them.
+- The arrangement is that of the figure: the internal stem-loop stands on top of the telestem on one axis, the asymmetric bulge opens to their left, the 5′ stem-loop stands at the lower left and the 3′ tail runs to the right. The figure is an image, so the position of each base is laid out by this tool, on an even grid.
+- The 3′ tail of the figure ends with one more U than the 106-nt reference sequence used here. Positions 1 to 106 are the same.
+- The authors state that the structure of human U6 in the U6 snRNP has not been determined by experiment and that the figure is drawn after yeast U6. Human U6 has the 5′ stem-loop, the internal stem-loop and the 3′ tail; the telestem and the asymmetric bulge are the putative parts. Pairs can be removed or added by hand with `Edit pairs`.
+- The figure also marks the modified nucleotides of human U6. They are not preset; type them into the sequence to show them.
 
 A preset draws its reference sequence. A pasted sequence of the same length is written onto the same positions, so modified residues can be marked; a sequence of another length shows the reference with a notice, because the published diagram has no place for extra or missing bases.
 
@@ -190,11 +223,15 @@ A preset draws its reference sequence. A pasted sequence of the same length is w
 | ![Published secondary-structure diagram of human U1 snRNA](docs/reference/rnacentral-URS000032B6B6-human-U1.svg) | ![Human U1 snRNA, Publication theme](docs/snrna-u1-publication.svg) | ![Human U1 snRNA, Bubble theme](docs/snrna-u1-bubble.svg) |
 | ![Published secondary-structure diagram of human U5 snRNA](docs/reference/rnacentral-URS00006D109F-human-U5.svg) | ![Human U5 snRNA, Publication theme](docs/snrna-u5-publication.svg) | ![Human U5 snRNA, Bubble theme](docs/snrna-u5-bubble.svg) |
 
-Human U6 snRNA, published diagram and Bubble theme:
+Human U6 snRNA, Bubble and Publication themes (the published figure is linked in the U6 notes above):
 
-![Published secondary-structure diagram of human U6 snRNA](docs/reference/rnacentral-URS000035C796-human-U6.svg)
+| Bubble | Publication |
+| --- | --- |
+| ![Human U6 snRNA, Bubble theme](docs/snrna-u6-bubble.svg) | ![Human U6 snRNA, Publication theme](docs/snrna-u6-publication.svg) |
 
-![Human U6 snRNA, Bubble theme](docs/snrna-u6-bubble.svg)
+For comparison, the RNAcentral diagram of the same sequence, with the 5′ stem-loop only:
+
+![RNAcentral diagram of human U6 snRNA](docs/reference/rnacentral-URS000035C796-human-U6.svg)
 
 The other figures are in `docs/` (`snrna-u2-*`, `snrna-u4-*`, `snorna-u8-*`) next to their published diagrams in `docs/reference/`.
 
@@ -282,7 +319,7 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources that the README lists. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources that the README lists. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
 
 ## Export Figures
 
