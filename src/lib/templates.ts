@@ -11,6 +11,7 @@ import {
 } from "./rrna5_8s";
 import { buildSnrnaLayout, getSnrnaDiagram } from "./snrna";
 import { SNRNA_DIAGRAMS } from "./snrnaDiagrams";
+import { buildTrnaCloverleafLayout } from "./mtTrna";
 import { buildSprinzlTRnaLayout } from "./sprinzl";
 import type { RnaNucleotide, RnaProject, RnaStem, RnaTemplate } from "./types";
 
@@ -525,7 +526,7 @@ function remapToTemplate(
   template: RnaTemplate,
 ): RnaProject {
   if (template.id === "trna_classic") {
-    const layout = buildSprinzlTRnaLayout(project.sequence, {
+    const layout = buildTrnaCloverleafLayout(project.sequence, {
       runValidation: project.settings.runSprinzlValidation,
     });
     const renderedNodes = getRenderableSprinzlNodes(
@@ -656,7 +657,7 @@ function syncToSequence(
   template: RnaTemplate,
 ): RnaProject {
   if (template.id === "trna_classic") {
-    const layout = buildSprinzlTRnaLayout(nextSequence, {
+    const layout = buildTrnaCloverleafLayout(nextSequence, {
       runValidation: project.settings.runSprinzlValidation,
     });
     const renderedNodes = getRenderableSprinzlNodes(

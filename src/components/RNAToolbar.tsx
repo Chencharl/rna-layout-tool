@@ -1,3 +1,7 @@
+import { useState } from "react";
+
+import { mtTrnaSequenceText } from "@/lib/mtTrna";
+import { MT_TRNA_REFERENCES, type MtTrnaReference } from "@/lib/mtTrnaReferences";
 import type { RnaProject, RnaTemplate } from "@/lib/types";
 
 type ToggleKey =
@@ -18,6 +22,8 @@ type RNAToolbarProps = {
   referenceSequenceLength: number | null;
   /** Preset whose reference sequence is the one on the canvas, when that is not the current preset. */
   suggestedTemplate: RnaTemplate | null;
+  /** Human mitochondrial tRNA that the sequence on the canvas is, if it is one. */
+  mtReference: MtTrnaReference | null;
   onTemplateChange: (value: string) => void;
   onMoleculeTypeChange: (value: RnaProject["moleculeType"]) => void;
   onSequenceChange: (value: string) => void;
@@ -46,6 +52,7 @@ export function RNAToolbar({
   transparentPng,
   referenceSequenceLength,
   suggestedTemplate,
+  mtReference,
   onTemplateChange,
   onMoleculeTypeChange,
   onSequenceChange,
@@ -61,6 +68,7 @@ export function RNAToolbar({
 }: RNAToolbarProps) {
   const isTrnaCloverleaf = project.templateId === "trna_classic";
   const warnings = project.mappingWarnings ?? [];
+  const [mtWithModifications, setMtWithModifications] = useState(true);
 
   return (
     <aside className="sidebar sidebar-left" aria-label="Structure and display settings">
@@ -120,7 +128,7 @@ export function RNAToolbar({
         {sequenceError ? <p className="notice error">{sequenceError}</p> : null}
         <p className="hint">
           5′→3′. Modified residues use the one-letter codes of the lab dictionary, for example D,
-          P, or X.{" "}
+          P, or X, or their names separated by spaces, for example m1A.{" "}
           <button type="button" className="text-link" onClick={onOpenDictionary}>
             Open dictionary
           </button>
@@ -159,6 +167,54 @@ export function RNAToolbar({
           Rebuild layout from sequence
         </button>
         <p className="hint">Discards manual moves and redraws the scaffold.</p>
+
+        {isTrnaCloverleaf ? (
+          <details className="disclosure" open={mtReference ? true : undefined}>
+            <summary>Human mitochondrial tRNAs</summary>
+            <label className="field">
+              <span>Reference tRNA</span>
+              <select
+                value={mtReference?.id ?? ""}
+                onChange={(event) => {
+                  const reference = MT_TRNA_REFERENCES.find((entry) => entry.id === event.target.value);
+                  if (reference) {
+                    onSequenceChange(mtTrnaSequenceText(reference, mtWithModifications));
+                  }
+                }}
+                aria-label="Human mitochondrial tRNA reference"
+              >
+                <option value="">Choose one of the 22</option>
+                {MT_TRNA_REFERENCES.map((reference) => (
+                  <option key={reference.id} value={reference.id}>
+                    {reference.id} · {reference.anticodon} · {reference.sequence.length} nt
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="switch-row">
+              <span>With published modifications</span>
+              <input
+                type="checkbox"
+                className="switch"
+                checked={mtWithModifications}
+                onChange={(event) => {
+                  setMtWithModifications(event.target.checked);
+                  // Rewrite the sequence only while it is still the loaded reference.
+                  if (mtReference && sequenceText.trim() === mtTrnaSequenceText(mtReference, mtWithModifications)) {
+                    onSequenceChange(mtTrnaSequenceText(mtReference, event.target.checked));
+                  }
+                }}
+              />
+            </label>
+            <p className="hint">
+              {mtReference
+                ? `Drawn as ${mtReference.id} (${mtReference.gene}). `
+                : "A sequence that is one of these 22 tRNAs is recognised when pasted, with or without the CCA end. "}
+              Each base is placed by its published position number (Suzuki et al. 2020), so short
+              loops, short stems and the missing D arm of mt-tRNA-Ser(AGY) are drawn as they are.
+            </p>
+          </details>
+        ) : null}
 
         {isTrnaCloverleaf ? (
           <details className="disclosure">

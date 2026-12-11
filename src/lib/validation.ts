@@ -54,6 +54,12 @@ export function validateProject(
       level: "warning",
       text: "Optional Sprinzl validation is enabled; canonical tRNA warnings may be shown.",
     });
+  } else if (project.renderMode === "published_numbering") {
+    messages.push({
+      id: "render-mode-published-numbering",
+      level: "success",
+      text: "Reference tRNA: every base is placed by its published position number.",
+    });
   } else if (project.renderMode === "sprinzl_template") {
     messages.push({
       id: "render-mode-sprinzl-template",

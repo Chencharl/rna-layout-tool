@@ -29,6 +29,11 @@ export const BUBBLE_LABEL_FONT_SIZE = 12;
 const SQUEEZED_DIRECTION_SHARE = 0.15;
 
 const ANTICODON_LABELS = new Set(["34", "35", "36"]);
+/**
+ * How far a base may sit off the line through its two neighbours and still
+ * count as part of a straight run. Loop bases are further off than this.
+ */
+const STRAIGHT_RUN_BEND = 7.2;
 
 function isDrawable(nucleotide: RnaNucleotide) {
   return nucleotide.visible !== false;
@@ -224,6 +229,41 @@ function boxHitsCircle(box: Box, center: BubblePoint, radius: number) {
   return Math.hypot(center.x - nearestX, center.y - nearestY) < radius;
 }
 
+/** True when the segment from `a` to `b` passes through `box`. */
+function boxHitsSegment(box: Box, a: BubblePoint, b: BubblePoint) {
+  let enter = 0;
+  let leave = 1;
+  const clip = (delta: number, low: number, high: number) => {
+    if (delta === 0) {
+      return low <= 0 && high >= 0;
+    }
+    const first = low / delta;
+    const second = high / delta;
+    enter = Math.max(enter, Math.min(first, second));
+    leave = Math.min(leave, Math.max(first, second));
+    return enter <= leave;
+  };
+
+  return clip(b.x - a.x, box.left - a.x, box.right - a.x) && clip(b.y - a.y, box.top - a.y, box.bottom - a.y);
+}
+
+/** True when `point` lies inside the four-sided cell `corners` (in order). */
+function pointInCell(point: BubblePoint, corners: BubblePoint[]) {
+  let sign = 0;
+  for (let index = 0; index < corners.length; index += 1) {
+    const from = corners[index];
+    const to = corners[(index + 1) % corners.length];
+    const cross = (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
+    if (cross !== 0) {
+      if (sign !== 0 && Math.sign(cross) !== sign) {
+        return false;
+      }
+      sign = Math.sign(cross);
+    }
+  }
+  return true;
+}
+
 function anchorFor(directionX: number): BubbleLabelPlacement["anchor"] {
   if (directionX > 0.35) {
     return "start";
@@ -274,6 +314,21 @@ export function buildBubbleLabelLayout(
     partnerByPos.set(stem.to, stem.from);
   });
 
+  const pairLines = stems.flatMap((stem) => {
+    const from = positions.get(stem.from);
+    const to = positions.get(stem.to);
+    return from && to ? [[from, to] as const] : [];
+  });
+
+  // The cells of a stem: the space between two stacked pairs.
+  const stemCells = stems.flatMap((stem) => {
+    const next = stems.find((other) => other.from === stem.from + 1 && other.to === stem.to - 1);
+    const corners = next
+      ? [positions.get(stem.from), positions.get(next.from), positions.get(next.to), positions.get(stem.to)]
+      : [];
+    return corners.length === 4 && corners.every(Boolean) ? [corners as BubblePoint[]] : [];
+  });
+
   const points = drawable.map((nucleotide) => positions.get(nucleotide.pos) as BubblePoint);
   const figureCentre = {
     x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
@@ -317,6 +372,23 @@ export function buildBubbleLabelLayout(
       let dx = origin.x - reference.x;
       let dy = origin.y - reference.y;
 
+      // An unpaired base on a straight run between two stems of a cloverleaf
+      // (8, 9, 26, a short variable region) has no loop to point away from:
+      // its label goes square to the strand, on the side away from the junction.
+      const index = drawable.indexOf(nucleotide);
+      const before = index > 0 ? positions.get(drawable[index - 1].pos) : undefined;
+      const after = index + 1 < drawable.length ? positions.get(drawable[index + 1].pos) : undefined;
+      if (!partnerPoint && nucleotide.sprinzlLabel !== undefined && before && after) {
+        const bend = Math.hypot(origin.x - (before.x + after.x) / 2, origin.y - (before.y + after.y) / 2);
+        const along = { x: after.x - before.x, y: after.y - before.y };
+        const length = Math.hypot(along.x, along.y);
+        if (bend < STRAIGHT_RUN_BEND && length >= 6) {
+          const side = (origin.x - figureCentre.x) * -along.y + (origin.y - figureCentre.y) * along.x >= 0 ? 1 : -1;
+          dx = side * -along.y;
+          dy = side * along.x;
+        }
+      }
+
       if (Math.hypot(dx, dy) < 6) {
         dx = origin.x - figureCentre.x;
         dy = origin.y - figureCentre.y;
@@ -359,6 +431,17 @@ export function buildBubbleLabelLayout(
           });
 
           if (hitsBubble || placedBoxes.some((placed) => boxesOverlap(placed, box))) {
+            continue;
+          }
+
+          // A label on a pair line reads as part of the stem.
+          if (pairLines.some(([from, to]) => boxHitsSegment(box, from, to))) {
+            continue;
+          }
+
+          // Nor does a label go inside a stem, between two pair lines.
+          const boxCentre = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+          if (stemCells.some((cell) => pointInCell(boxCentre, cell))) {
             continue;
           }
 
