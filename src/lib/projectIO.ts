@@ -14,7 +14,9 @@ export function serializeProject(project: RnaProject): string {
 }
 
 function normalizeProjectTheme(theme: unknown): RnaProject["settings"]["theme"] {
-  return theme === "light" || theme === "bubble" ? theme : "publication";
+  // Files saved with the former "light" style open as Publication: same
+  // coordinates, bases drawn as plain letters.
+  return theme === "bubble" ? "bubble" : "publication";
 }
 
 export function serializeFigureData(project: RnaProject): string {

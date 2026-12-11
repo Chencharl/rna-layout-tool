@@ -141,7 +141,7 @@ Human U6 snRNA, published diagram and Bubble theme:
 
 The other figures are in `docs/` (`snrna-u2-*`, `snrna-u4-*`, `snorna-u8-*`) next to their published diagrams in `docs/reference/`.
 
-The text themes draw every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
+The Publication style draws every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
 
 ## Modification Input
 
@@ -166,11 +166,12 @@ Numbers in modification symbols are rendered as superscripts on the canvas, for 
 
 ## Display Themes
 
-Three themes are available:
+Two figure styles are available:
 
-- `Publication`: plain text, clean pairing lines, manuscript-friendly output.
-- `Light`: interactive editing view with visible nucleotide handles.
+- `Publication`: no circles. Each base is a plain letter, with clean pairing lines; manuscript-friendly output.
 - `Bubble`: one circle per nucleotide with the base letter inside, a thin backbone, a line for Watson-Crick pairs and a dot for G·U pairs. Modified positions are outlined in red and labelled outside the figure; anticodon positions 34-36 are blue. Turn on `Numbers on modified positions` to add the position number to each modification label.
+
+The former `Light` style is gone; a figure file saved with it opens as `Publication`, with the same coordinates.
 
 ![Yeast tRNA-Phe in the Bubble theme](docs/trna-phe-bubble.svg)
 
@@ -196,7 +197,7 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The text themes draw them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
+The 5S and 5.8S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Publication style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 

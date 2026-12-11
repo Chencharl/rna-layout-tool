@@ -1,7 +1,7 @@
 export type MoleculeType = "tRNA" | "mRNA" | "rRNA" | "snRNA" | "custom";
 export type NumberingMode = "raw" | "trna_standard";
 export type StemStyle = "line" | "dashed";
-export type EditorTheme = "light" | "publication" | "bubble";
+export type EditorTheme = "publication" | "bubble";
 export type LabelKind = "modification" | "adduct" | "note";
 export type AnnotationSource =
   | "current_user_input"

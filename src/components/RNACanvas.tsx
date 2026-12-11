@@ -62,15 +62,6 @@ type DragState =
     };
 
 const THEME_STYLES = {
-  light: {
-    background: "#fffdf7",
-    stroke: "#94a3b8",
-    base: "#111827",
-    number: "#475569",
-    accent: "#0284c7",
-    circleFill: "#ffffff",
-    selectedFill: "#dcfce7",
-  },
   publication: {
     background: "#ffffff",
     stroke: "#111827",
@@ -117,50 +108,6 @@ function trimLine(
     x2: to.x - unitX * radius,
     y2: to.y - unitY * radius,
   };
-}
-
-function buildSmoothPath(points: Array<{ x: number; y: number }>) {
-  if (points.length === 0) {
-    return "";
-  }
-
-  if (points.length === 1) {
-    return `M ${points[0].x} ${points[0].y}`;
-  }
-
-  if (points.length === 2) {
-    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
-  }
-
-  let path = `M ${points[0].x} ${points[0].y}`;
-
-  for (let index = 1; index < points.length - 1; index += 1) {
-    const current = points[index];
-    const next = points[index + 1];
-    const midX = (current.x + next.x) / 2;
-    const midY = (current.y + next.y) / 2;
-    path += ` Q ${current.x} ${current.y} ${midX} ${midY}`;
-  }
-
-  const last = points.at(-1);
-  if (!last) {
-    return path;
-  }
-
-  path += ` T ${last.x} ${last.y}`;
-  return path;
-}
-
-function buildLinearPath(points: Array<{ x: number; y: number }>) {
-  if (points.length === 0) {
-    return "";
-  }
-
-  return points
-    .map((point, index) =>
-      index === 0 ? `M ${point.x} ${point.y}` : `L ${point.x} ${point.y}`,
-    )
-    .join(" ");
 }
 
 /**
@@ -491,24 +438,16 @@ export function RNACanvas({
           (right.slotOrder ?? Number.MAX_SAFE_INTEGER) ||
         left.pos - right.pos,
     );
-  const isBaseOnly = project.settings.theme === "publication";
-  const isPlainTextStructure = !isBubble && (isBaseOnly || isFiveSRrna);
   const isStructureConstrained =
     project.renderMode === "structure_constrained_mode" ||
     project.renderMode === "atypical_mode";
-  const tRnaNodeRadius = isBaseOnly ? 11 : 17;
+  const tRnaNodeRadius = 11;
   const backboneSourceNodes =
     isConventionalTRna && slotOrderedNucleotides.length > 0
       ? slotOrderedNucleotides
       : sequenceOrderedNucleotides.length > 0
         ? sequenceOrderedNucleotides
         : orderedNucleotides;
-  const backbonePath = buildSmoothPath(
-    backboneSourceNodes.map((nucleotide) => ({ x: nucleotide.x, y: nucleotide.y })),
-  );
-  const tRnaBackbonePath = buildLinearPath(
-    backboneSourceNodes.map((nucleotide) => ({ x: nucleotide.x, y: nucleotide.y })),
-  );
   const backboneSegments = backboneSourceNodes
     .slice(0, -1)
     .map((nucleotide, index) => ({
@@ -835,47 +774,6 @@ export function RNACanvas({
               ))}
             </g>
           ) : null}
-          {isStructureConstrained && !isPlainTextStructure && !isBubble ? (
-            <g pointerEvents="none">
-              {backboneSegments.map((segment) => (
-                <line
-                  key={`backbone-${segment.from.pos}-${segment.to.pos}`}
-                  x1={segment.from.x}
-                  y1={segment.from.y}
-                  x2={segment.to.x}
-                  y2={segment.to.y}
-                  stroke={theme.accent}
-                  strokeOpacity="0.3"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                />
-              ))}
-            </g>
-          ) : null}
-          {isConventionalTRna && tRnaBackbonePath && !isPlainTextStructure && !isStructureConstrained && !isBubble ? (
-            <path
-              d={tRnaBackbonePath}
-              fill="none"
-              stroke={theme.accent}
-              strokeOpacity={0.34}
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              pointerEvents="none"
-            />
-          ) : null}
-          {!isConventionalTRna && backbonePath && !isPlainTextStructure && !isStructureConstrained && !isBubble ? (
-            <path
-              d={backbonePath}
-              fill="none"
-              stroke={theme.accent}
-              strokeOpacity={0.28}
-              strokeWidth={project.moleculeType === "mRNA" ? 10 : 14}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              pointerEvents="none"
-            />
-          ) : null}
           {project.settings.showStemLines &&
             project.stems.map((stem) => {
               const from = canvasNucleotides.find((nucleotide) => nucleotide.pos === stem.from);
@@ -932,13 +830,13 @@ export function RNACanvas({
                   {...trimLine(
                     from,
                     to,
-                    isPlainTextStructure ? 13 : isConventionalTRna ? tRnaNodeRadius : 18,
+                    13,
                   )}
                   stroke={getStemStroke(stem.pairStatus) ?? theme.accent}
                   strokeDasharray={stem.style === "dashed" ? "5 5" : undefined}
-                  strokeWidth={isPlainTextStructure ? "2.2" : isConventionalTRna ? "2.8" : "4"}
+                  strokeWidth="2.2"
                   strokeLinecap="round"
-                  opacity={isPlainTextStructure ? "0.95" : "0.92"}
+                  opacity="0.95"
                   pointerEvents={mode === "edit-bonds" ? "visibleStroke" : "none"}
                   onContextMenu={(event) => {
                     event.preventDefault();
@@ -991,7 +889,7 @@ export function RNACanvas({
                         : "1.4"
                   }
                 />
-              ) : isPlainTextStructure ? (
+              ) : (
                 <circle
                   cx={nucleotide.x}
                   cy={nucleotide.y}
@@ -1007,39 +905,6 @@ export function RNACanvas({
                   strokeDasharray={nucleotide.status === "missing" ? "3 5" : undefined}
                   strokeWidth={nucleotide.status === "missing" ? "1.4" : "2"}
                 />
-              ) : isConventionalTRna ? (
-                <circle
-                  cx={nucleotide.x}
-                  cy={nucleotide.y}
-                  r={tRnaNodeRadius}
-                  fill={
-                    selectedPos === nucleotide.pos
-                      ? theme.selectedFill
-                      : nucleotide.status === "missing"
-                        ? "#f8fafc"
-                        : "#ffffff"
-                  }
-                  stroke={
-                    selectedPos === nucleotide.pos
-                      ? theme.base
-                      : nucleotide.status === "missing"
-                        ? "#cbd5e1"
-                        : nucleotide.status === "mismatch"
-                          ? "#dc2626"
-                          : theme.accent
-                  }
-                  strokeDasharray={nucleotide.status === "missing" ? "4 4" : undefined}
-                  strokeWidth={selectedPos === nucleotide.pos ? "3.2" : "2.6"}
-                />
-              ) : (
-                <circle
-                  cx={nucleotide.x}
-                  cy={nucleotide.y}
-                  r="18"
-                  fill={selectedPos === nucleotide.pos ? theme.selectedFill : theme.circleFill}
-                  stroke={selectedPos === nucleotide.pos ? theme.base : theme.accent}
-                  strokeWidth={selectedPos === nucleotide.pos ? 3.5 : 2.8}
-                />
               )}
               <text
                 x={nucleotide.x}
@@ -1053,9 +918,7 @@ export function RNACanvas({
                         nucleotide,
                         nucleotide.fontSize ??
                           (isConventionalTRna
-                            ? isPlainTextStructure
-                              ? Math.max(project.settings.nucleotideFontSize + 1, 15)
-                              : Math.max(project.settings.nucleotideFontSize - 2, 13)
+                            ? Math.max(project.settings.nucleotideFontSize + 1, 15)
                             : project.settings.nucleotideFontSize),
                       )
                 }
@@ -1119,14 +982,12 @@ export function RNACanvas({
                       dominantBaseline="middle"
                       fontSize={
                         isConventionalTRna
-                          ? isPlainTextStructure
-                            ? Math.max(project.settings.numberFontSize, 9)
-                            : Math.max(project.settings.numberFontSize - 1, 8)
+                          ? Math.max(project.settings.numberFontSize, 9)
                           : isFiveSRrna
                             ? Math.max(project.settings.numberFontSize - 1, 8)
                             : project.settings.numberFontSize
                       }
-                      fill={isFiveSRrna ? "#9ca3af" : isPlainTextStructure ? theme.number : isConventionalTRna ? "#dc2626" : theme.number}
+                      fill={isFiveSRrna ? "#9ca3af" : theme.number}
                       fontFamily="'IBM Plex Mono', 'SFMono-Regular', monospace"
                       fontWeight="600"
                       pointerEvents="none"
@@ -1245,7 +1106,7 @@ export function RNACanvas({
                 >
                   {renderSymbolWithSuperscriptDigits(label.text, label.kind !== "note")}
                 </text>
-                {isConventionalTRna && !isBaseOnly ? (
+                {isConventionalTRna && isBubble ? (
                   <g
                     role="button"
                     aria-label={`Remove ${label.text}`}

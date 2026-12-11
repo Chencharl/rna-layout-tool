@@ -32,6 +32,7 @@ execFileSync(
     "src/lib/snrna.ts",
     "src/lib/snrnaDiagrams.ts",
     "src/lib/viewport.ts",
+    "src/lib/projectIO.ts",
     "src/lib/modificationDictionary.ts",
     "--outDir",
     outDir,
@@ -1820,6 +1821,25 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(clampZoom(100), MAX_ZOOM);
   assert.equal(clampZoom(0), MIN_ZOOM);
   assert.ok(Math.abs(zoomOut(zoomIn(1)) - 1) < 1e-9, "zoom in then out returns to the same zoom");
+}
+
+// --- Figure styles: Publication (plain letters) and Bubble ------------------
+{
+  const { parseProjectFile, serializeProject } = require(path.join(outDir, "projectIO.js"));
+  const base = createDefaultProject();
+  const withTheme = (theme) => serializeProject({ ...base, settings: { ...base.settings, theme } });
+
+  assert.equal(base.settings.theme, "publication", "a new figure starts in the Publication style");
+  for (const [saved, opened] of [
+    ["publication", "publication"],
+    ["bubble", "bubble"],
+    ["light", "publication"],
+    ["something-else", "publication"],
+  ]) {
+    const result = parseProjectFile(withTheme(saved));
+    assert.deepEqual(result.errors, [], `a file saved as "${saved}" opens`);
+    assert.equal(result.project.settings.theme, opened, `a file saved as "${saved}" opens as ${opened}`);
+  }
 }
 
 console.log("structure layout tests passed");
