@@ -3,8 +3,9 @@
  *
  * Like the rRNA presets, these do not compute an arrangement. The pairing and
  * the position of every base are those of the secondary-structure diagram
- * RNAcentral publishes for the human reference sequence (snrnaDiagrams.ts).
- * The drawing is only scaled and centred on the canvas.
+ * RNAcentral publishes for the human reference sequence; U6 follows a figure
+ * from the literature instead (snrnaDiagrams.ts says why and which). The
+ * drawing is only scaled and centred on the canvas.
  */
 import { getRenderableBase } from "./annotations";
 import { DIAGRAM_TEXT_SPACING, placeOnCanvas, scaleDiagram } from "./publishedDiagram";

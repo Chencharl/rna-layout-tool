@@ -1655,7 +1655,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     snrna_u2: { length: 188, pairs: 41, wobble: 3 },
     snrna_u4: { length: 144, pairs: 21, wobble: 1 },
     snrna_u5: { length: 116, pairs: 30, wobble: 2 },
-    snrna_u6: { length: 106, pairs: 5, wobble: 0 },
+    snrna_u6: { length: 106, pairs: 29, wobble: 4, other: 9 },
     snorna_u8: { length: 136, pairs: 24, wobble: 2 },
   };
   assert.deepEqual(SNRNA_DIAGRAMS.map((diagram) => diagram.id), Object.keys(expected), "six snRNA / snoRNA presets");
@@ -1680,7 +1680,9 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.equal(text.warnings.length, 0, `${diagram.label}: reference sequence fits without warnings`);
     assert.equal(text.stems.length, want.pairs, `${diagram.label}: pair count of the published structure`);
     assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, want.wobble, `${diagram.label}: G-U pairs`);
-    assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, `${diagram.label}: no non-canonical pair`);
+    assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, want.other ?? 0, `${diagram.label}: non-canonical pairs`);
+    // Only U6 takes its structure from the literature instead of RNAcentral.
+    assert.equal(diagram.source !== undefined, diagram.id === "snrna_u6", `${diagram.label}: structure source`);
     assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
 
     // Pairs drawn are exactly those of the published dot-bracket string.
@@ -1761,6 +1763,68 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.ok(Math.abs(minY - (remapped.settings.canvasHeight - maxY)) <= 1, `${diagram.label}: figure is centred down`);
     assert.ok(minX >= 69 && minX <= 71 && minY >= 69 && minY <= 71, `${diagram.label}: canvas is the figure plus its margin`);
   });
+
+  // --- U6: the structure of Fig. 4 in Didychuk, Butcher & Brow 2018 ---------
+  {
+    const u6 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u6");
+    assert.equal(u6.source.doi, "10.1261/rna.065136.117");
+    // The pairs of the figure, element by element, with the symbol it prints.
+    const figure = {
+      "5' stem-loop": "1-19 2-18 3-17 4-16 5-15 7-14 8-13",
+      telestem: "24.95 26*93 27.92 28.91 29.90 30-89 31*88 33*86 34*85",
+      "internal stem-loop": "53.82 54-81 55-80 56.79 57-78 58-77 59.76 60-75 61.73 62-72 63-71 64-70 65.69",
+    };
+    const layout = buildSnrnaLayout(u6, u6.sequence.split(""));
+    const drawnPairs = new Map(layout.stems.map((stem) => [`${stem.from}-${stem.to}`, stem.pairStatus]));
+    const symbols = { "-": "normal", "*": "wobble", ".": "custom" };
+    let count = 0;
+    Object.entries(figure).forEach(([element, list]) => {
+      list.split(" ").forEach((entry) => {
+        const [, from, symbol, to] = entry.match(/^(\d+)([-*.])(\d+)$/);
+        assert.equal(drawnPairs.get(`${from}-${to}`), symbols[symbol], `U6 ${element}: ${entry}`);
+        count += 1;
+      });
+    });
+    assert.equal(count, layout.stems.length, "U6: no pair beyond the figure");
+    // The RNAcentral diagram (Rfam RF00026) has the first five pairs of the 5' stem-loop.
+    ["1-19", "2-18", "3-17", "4-16", "5-15"].forEach((pair) => assert.ok(drawnPairs.has(pair)));
+
+    const at = (pos) => layout.nucleotides[pos - 1];
+    // Stems stand upright: the two bases of a pair are level, rows one step apart.
+    layout.stems.forEach((stem) => {
+      assert.ok(Math.abs(at(stem.from).y - at(stem.to).y) < 0.01, `U6: pair ${stem.from}-${stem.to} is level`);
+      assert.ok(at(stem.from).x < at(stem.to).x, `U6: 5' strand of ${stem.from}-${stem.to} on the left`);
+    });
+    // Arrangement of the figure: internal stem-loop on top of the telestem, on one axis;
+    // the asymmetric bulge to their left; the 5' stem-loop lower left; the tail to the right.
+    assert.ok(Math.abs(at(24).x - at(65).x) < 0.01 && Math.abs(at(95).x - at(69).x) < 0.01, "U6: telestem and internal stem-loop share an axis");
+    assert.ok(at(67).y < at(65).y && at(65).y < at(53).y && at(53).y < at(34).y && at(34).y < at(24).y);
+    for (let pos = 35; pos <= 52; pos += 1) {
+      assert.ok(at(pos).x < at(34).x, `U6: bulge base ${pos} is left of the stems`);
+      assert.ok(at(pos).y > at(56).y && at(pos).y < at(32).y, `U6: bulge base ${pos} sits between the two stems`);
+    }
+    assert.ok(at(74).x > at(73).x && at(74).y > at(73).y && at(74).y < at(75).y, "U6: U74 bulges out of the 3' strand");
+    assert.ok(at(6).x < at(5).x, "U6: C6 bulges out of the 5' stem-loop");
+    for (let pos = 1; pos <= 19; pos += 1) {
+      assert.ok(at(pos).x < at(24).x, `U6: 5' stem-loop base ${pos} is left of the telestem`);
+    }
+    assert.ok(at(1).y > at(24).y && at(10).y < at(1).y, "U6: 5' stem-loop stands lower left, loop up");
+    for (let pos = 100; pos <= 106; pos += 1) {
+      assert.ok(Math.abs(at(pos).y - at(100).y) < 0.01 && at(pos).x > at(95).x, `U6: tail base ${pos} runs to the right`);
+    }
+    // Even spacing along the strand, and no two bases closer than a step.
+    const step = SNRNA_TEXT_SPACING;
+    for (let pos = 1; pos < 106; pos += 1) {
+      const gap = Math.hypot(at(pos).x - at(pos + 1).x, at(pos).y - at(pos + 1).y);
+      assert.ok(gap > step * 0.95 && gap < step * 1.25, `U6: ${pos} to ${pos + 1} is ${gap.toFixed(1)}`);
+    }
+    for (let left = 1; left <= 106; left += 1) {
+      for (let right = left + 1; right <= 106; right += 1) {
+        const gap = Math.hypot(at(left).x - at(right).x, at(left).y - at(right).y);
+        assert.ok(gap > step * 0.95, `U6: ${left} and ${right} are ${gap.toFixed(1)} apart`);
+      }
+    }
+  }
 
   assert.equal(findReferencePreset(human5S.split("")), "rrna_5s_secondary_structure");
   assert.equal(findReferencePreset(RRNA_5_8S_REFERENCE_SEQUENCE.split("")), "rrna_5_8s_secondary_structure");
