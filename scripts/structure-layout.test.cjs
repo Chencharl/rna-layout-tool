@@ -1653,7 +1653,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const expected = {
     snrna_u1: { length: 164, pairs: 45, wobble: 5 },
     snrna_u2: { length: 188, pairs: 41, wobble: 3 },
-    snrna_u4: { length: 144, pairs: 21, wobble: 1 },
+    snrna_u4: { length: 144, pairs: 28, wobble: 1 },
     snrna_u5: { length: 116, pairs: 30, wobble: 2 },
     snrna_u6: { length: 106, pairs: 29, wobble: 4, other: 9 },
     snorna_u8: { length: 136, pairs: 24, wobble: 2 },
@@ -1683,6 +1683,12 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, want.other ?? 0, `${diagram.label}: non-canonical pairs`);
     // Only U6 takes its structure from the literature instead of RNAcentral.
     assert.equal(diagram.source !== undefined, diagram.id === "snrna_u6", `${diagram.label}: structure source`);
+    // U1 and U4 are RNAcentral diagrams corrected against a second publication.
+    assert.equal(
+      diagram.revision !== undefined,
+      diagram.id === "snrna_u1" || diagram.id === "snrna_u4",
+      `${diagram.label}: corrected against a second publication`,
+    );
     assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
 
     // Pairs drawn are exactly those of the published dot-bracket string.
@@ -1824,6 +1830,122 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
         assert.ok(gap > step * 0.95, `U6: ${left} and ${right} are ${gap.toFixed(1)} apart`);
       }
     }
+  }
+
+  // --- U1 and U4: RNAcentral diagrams corrected against a second publication --
+  {
+    // Base positions of an RNAcentral diagram kept in docs/reference.
+    const readReference = (file) => {
+      const svg = fs.readFileSync(path.join(root, "docs/reference", file), "utf8");
+      const points = [];
+      const pattern = /<g><title>(\d+) \([^<]*\)<\/title><text x="([-\d.e]+)" y="([-\d.e]+)"[^>]*>\s*([ACGU])\s*<\/text>/g;
+      for (let match = pattern.exec(svg); match; match = pattern.exec(svg)) {
+        points[Number(match[1]) - 1] = { x: Number(match[2]), y: Number(match[3]), base: match[4] };
+      }
+      return points;
+    };
+    const pairsOf = (structure) => {
+      const open = [];
+      const pairs = [];
+      structure.split("").forEach((symbol, index) => {
+        if (symbol === "(") open.push(index + 1);
+        if (symbol === ")") pairs.push(`${open.pop()}-${index + 1}`);
+      });
+      return pairs;
+    };
+    const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    // In the drawings of R2DT a backbone step is 30.24 and a pair 48.96 units.
+    const STEP = 30.24;
+    const PAIR = 48.96;
+    const checkSpacing = (diagram) => {
+      const at = (pos) => diagram.coordinates[pos - 1];
+      const { from, to } = diagram.revision.moved;
+      pairsOf(diagram.structure).forEach((pair) => {
+        const [left, right] = pair.split("-").map(Number);
+        const width = distance(at(left), at(right));
+        assert.ok(width > PAIR * 0.95 && width < PAIR * 1.05, `${diagram.label}: pair ${pair} is ${width.toFixed(1)} wide`);
+      });
+      for (let pos = Math.max(from - 1, 1); pos <= Math.min(to, diagram.sequence.length - 1); pos += 1) {
+        const gap = distance(at(pos), at(pos + 1));
+        assert.ok(gap > STEP * 0.7 && gap < STEP * 1.15, `${diagram.label}: ${pos} to ${pos + 1} is ${gap.toFixed(1)}`);
+      }
+      for (let moved = from; moved <= to; moved += 1) {
+        for (let other = 1; other <= diagram.sequence.length; other += 1) {
+          if (other !== moved) {
+            const gap = distance(at(moved), at(other));
+            assert.ok(gap > STEP * 0.7, `${diagram.label}: ${moved} and ${other} are ${gap.toFixed(1)} apart`);
+          }
+        }
+      }
+    };
+
+    // U1: pairs of Kondo et al. 2015, Fig. 1-figure supplement 2A.
+    const u1 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u1");
+    assert.equal(u1.revision.doi, "10.7554/eLife.04986");
+    const figureU1 = {
+      "helix H": "12-122 13-121 14-120 15-119",
+      "stem-loop 1": "17-47 18-46 19-45 20-44 21-43 23-42 24-41 25-40 26-39 27-38",
+      "stem-loop 2": "48-91 49-90 50-89 51-88 52-87 56-83 57-82 58-81 60-79 61-78 62-77 63-76 64-75",
+      "stem-loop 3": "92-117 93-116 94-115 95-113 96-112 97-111 98-110 99-109 100-108",
+      "stem-loop 4": "138-163 139-162 140-161 141-160 142-159 143-158 146-155 147-154 148-153",
+    };
+    assert.deepEqual(pairsOf(u1.structure).sort(), Object.values(figureU1).join(" ").split(" ").sort(), "U1: the pairs of the figure");
+    // The diagram RNAcentral draws from the Rfam consensus differs in three places.
+    const rnacentralU1 =
+      "...........((((((((((.(((((..........)))))))))))((((.(.(((.(((((..........))))).)))..))))).((((((.((.......)).))).))).))))...............((((((..(((....)))..)))))).";
+    const drawnU1 = new Set(pairsOf(u1.structure));
+    const publishedU1 = new Set(pairsOf(rnacentralU1));
+    assert.deepEqual([...drawnU1].filter((pair) => !publishedU1.has(pair)).sort(), ["48-91", "98-110"]);
+    assert.deepEqual([...publishedU1].filter((pair) => !drawnU1.has(pair)).sort(), ["16-48", "54-86"]);
+    const referenceU1 = readReference("rnacentral-URS000032B6B6-human-U1.svg");
+    assert.equal(referenceU1.map((point) => point.base).join(""), u1.sequence, "U1: reference diagram has the same sequence");
+    assert.deepEqual(u1.revision.moved, { from: 48, to: 118 });
+    const shiftOf = (pos) => [u1.coordinates[pos - 1][0] - referenceU1[pos - 1].x, u1.coordinates[pos - 1][1] - referenceU1[pos - 1].y];
+    for (let pos = 1; pos <= 164; pos += 1) {
+      if (pos < 48 || pos > 118) {
+        assert.ok(distance(shiftOf(pos), [0, 0]) < 0.02, `U1: position ${pos} is where RNAcentral draws it`);
+      }
+    }
+    // Stem-loop 2 and stem-loop 3 keep the published drawing; each is moved as one piece.
+    for (let pos = 49; pos <= 90; pos += 1) {
+      assert.ok(distance(shiftOf(pos), shiftOf(49)) < 0.02, `U1: stem-loop 2 base ${pos} moves with its stem-loop`);
+    }
+    [92, 93, 94, 95, 96, 97, 111, 112, 113, 114, 115, 116, 117].forEach((pos) => {
+      assert.ok(distance(shiftOf(pos), shiftOf(92)) < 0.02, `U1: stem-loop 3 base ${pos} moves with its stem-loop`);
+    });
+    assert.ok(distance(shiftOf(49), [0, 0]) < STEP && distance(shiftOf(92), [0, 0]) < STEP, "U1: the stem-loops move less than one step");
+    checkSpacing(u1);
+
+    // U4: the RNAcentral diagram and the 3' stem-loop of Wersig & Bindereif 1990, Fig. 1.
+    const u4 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u4");
+    assert.equal(u4.revision.doi, "10.1093/nar/18.21.6223");
+    const rnacentralU4 =
+      "...................(((((.(((.....((.....))..))))))))................................((((((.(((((........))))).))).)))...........................";
+    const terminal = ["127-144", "128-143", "129-142", "130-141", "131-140", "132-139", "133-138"];
+    assert.deepEqual(pairsOf(u4.structure).sort(), [...pairsOf(rnacentralU4), ...terminal].sort(), "U4: the published pairs and the 3' stem-loop");
+    // The four inner pairs are also in the Rfam RF00015 seed consensus for this sequence.
+    const layoutU4 = buildSnrnaLayout(u4, u4.sequence.split(""));
+    terminal.forEach((pair) => {
+      const [from, to] = pair.split("-").map(Number);
+      const stem = layoutU4.stems.find((item) => item.from === from && item.to === to);
+      assert.equal(stem.pairStatus, "normal", `U4: ${pair} is a Watson-Crick pair`);
+    });
+    const referenceU4 = readReference("rnacentral-URS00003F07BD-human-U4.svg");
+    assert.equal(referenceU4.map((point) => point.base).join(""), u4.sequence, "U4: reference diagram has the same sequence");
+    assert.deepEqual(u4.revision.moved, { from: 127, to: 144 });
+    for (let pos = 1; pos <= 126; pos += 1) {
+      const off = distance(u4.coordinates[pos - 1], [referenceU4[pos - 1].x, referenceU4[pos - 1].y]);
+      assert.ok(off < 0.02, `U4: position ${pos} is where RNAcentral draws it`);
+    }
+    const at4 = (pos) => u4.coordinates[pos - 1];
+    for (let row = 0; row < 7; row += 1) {
+      assert.ok(Math.abs(at4(127 + row)[1] - at4(144 - row)[1]) < 0.01, `U4: pair ${127 + row}-${144 - row} is level`);
+      assert.ok(Math.abs(at4(127 + row)[0] - at4(127)[0]) < 0.01 && Math.abs(at4(144 - row)[0] - at4(144)[0]) < 0.01, "U4: the 3' stem stands upright");
+    }
+    // It stands on the strand like the stem-loop before it, loop up.
+    assert.ok(Math.abs(at4(127)[1] - at4(117)[1]) < 0.01 && at4(127)[0] > at4(126)[0]);
+    [134, 135, 136, 137].forEach((pos) => assert.ok(at4(pos)[1] < at4(133)[1], `U4: loop base ${pos} is above the stem`));
+    checkSpacing(u4);
   }
 
   assert.equal(findReferencePreset(human5S.split("")), "rrna_5s_secondary_structure");

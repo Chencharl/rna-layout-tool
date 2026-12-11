@@ -18,6 +18,23 @@
  * U6 in the U6 snRNP has not been determined by experiment and is drawn after
  * yeast U6; the telestem and the asymmetric bulge are the putative parts.
  *
+ * U1 and U4 are the RNAcentral diagrams with corrections from a second
+ * publication (see `revision`), because the diagram RNAcentral draws from the
+ * Rfam consensus differs from the structure of the human RNA in a few pairs:
+ *
+ * - U1: the pairs follow the secondary structure of human U1 in Fig. 1-figure
+ *   supplement 2A of Kondo et al. 2015 (eLife 4:e04986,
+ *   https://doi.org/10.7554/eLife.04986), which is drawn from the crystal
+ *   structures of U1 snRNP. Against the RNAcentral diagram: C48 pairs with G91
+ *   at the foot of stem-loop 2 and not with G16, G54 and C86 are unpaired, and
+ *   C98 pairs with G110 in stem-loop 3. Stem-loops 2 and 3 keep the published
+ *   drawing and are moved together at the junction.
+ * - U4: the 3' stem-loop (127-133 with 138-144) is added, as in Fig. 1 of
+ *   Wersig & Bindereif 1990 (Nucleic Acids Res 18:6223-6229,
+ *   https://doi.org/10.1093/nar/18.21.6223). Its four inner pairs are in the
+ *   Rfam RF00015 seed consensus as well; the RNAcentral diagram draws these
+ *   bases as a single strand.
+ *
  * Apart from that, nothing in this file is predicted or arranged by this tool.
  */
 
@@ -37,6 +54,12 @@ export type PublishedSnrnaDiagram = {
    * pairs and the arrangement were taken from.
    */
   source?: { citation: string; doi: string; figure: string };
+  /**
+   * Set when the RNAcentral diagram was corrected against a second
+   * publication: where the correction comes from, what it is, and the
+   * positions (`from` to `to`) whose coordinates are not RNAcentral's.
+   */
+  revision?: { citation: string; doi: string; figure: string; change: string; moved: { from: number; to: number } };
   sequence: string;
   structure: string;
   coordinates: ReadonlyArray<readonly [number, number]>;
@@ -49,10 +72,19 @@ export const SNRNA_DIAGRAMS: ReadonlyArray<PublishedSnrnaDiagram> = [
     gene: "RNU1-1",
     rnacentral: "URS000032B6B6",
     model: "RF00003",
+    revision: {
+      citation:
+        "Kondo Y, Oubridge C, van Roon AM, Nagai K. Crystal structure of human U1 snRNP, a small nuclear ribonucleoprotein particle, reveals the mechanism of 5' splice site recognition. eLife 2015;4:e04986",
+      doi: "10.7554/eLife.04986",
+      figure: "Fig. 1-figure supplement 2A",
+      change:
+        "C48 pairs with G91 and not with G16; G54 and C86 are unpaired; C98 pairs with G110. Stem-loops 2 and 3 are moved together at the junction.",
+      moved: { from: 48, to: 118 },
+    },
     sequence:
       "AUACUUACCUGGCAGGGGAGAUACCAUGAUCACGAAGGUGGUUUUCCCAGGGCGAGGCUUAUCCAUUGCACUCCGGAUGUGCUGACCCCUGCGAUUUCCCCAAAUGUGGGAAACUCGACUGCAUAAUUUGUGGUAGUGGGGGACUGCGUUCGCGCUUUCCCCUG",
     structure:
-      "...........((((((((((.(((((..........)))))))))))((((.(.(((.(((((..........))))).)))..))))).((((((.((.......)).))).))).))))...............((((((..(((....)))..)))))).",
+      "...........((((.(((((.(((((..........))))))))))(((((...(((.(((((..........))))).)))...)))))(((((((((.......)))))).))).))))...............((((((..(((....)))..)))))).",
     coordinates: [
       [163.28, 740.06], [193.58, 740.06], [223.87, 739.22], [254.17, 739.22], [284.46, 739.22], [314.76, 739.22],
       [345.06, 739.22], [375.36, 739.22], [405.66, 739.22], [435.96, 739.22], [466.26, 739.22], [487.68, 717.8],
@@ -61,19 +93,19 @@ export const SNRNA_DIAGRAMS: ReadonlyArray<PublishedSnrnaDiagram> = [
       [230.84, 669.08], [201.52, 676.52], [172.44, 683.16], [158.76, 710.92], [136.64, 729.6], [106.04, 734.68],
       [77.4, 724.96], [57.68, 702.72], [50, 674.28], [57.4, 644.96], [78.12, 621.88], [106.72, 612.08],
       [134.88, 617.08], [159.52, 635.72], [189.44, 629.08], [218.76, 621.6], [248.04, 614.16], [277.36, 606.68],
-      [306.64, 599.2], [335.96, 591.76], [365.28, 584.28], [394.8, 576], [424.08, 568.52], [453.4, 561.08],
-      [465.28, 534.16], [450.2, 506.8], [434.88, 480.24], [420.4, 453.68], [391.64, 453.76], [407.4, 427.96],
-      [382.72, 408.84], [379.56, 378.68], [366.52, 352.96], [352.04, 326.4], [327.96, 308.12], [325.88, 277.16],
-      [311.2, 251.4], [296.72, 224.88], [282.24, 198.32], [267.2, 170.92], [238.16, 166.16], [213.36, 147.72],
-      [201.08, 120.08], [202.6, 89.92], [219.88, 64.56], [247.24, 50.08], [276.68, 50], [303.28, 64.36],
-      [320.68, 89.68], [322.96, 120.64], [309.32, 147.48], [325.24, 174.88], [339.72, 201.44], [354.2, 228],
-      [368.04, 253.72], [392.72, 272.84], [395.04, 303], [409.52, 329.52], [424.2, 355.28], [454.16, 353.84],
-      [468.6, 380.4], [450.36, 404.52], [464.24, 430.24], [479.56, 456.8], [494, 483.36], [508.24, 510.76],
-      [538.08, 515.6], [561.96, 534.16], [589.84, 525.88], [620, 518.4], [650.12, 510.96], [679.2, 504.32],
-      [708.48, 496.84], [732.16, 478], [761.36, 482.4], [790.64, 474.92], [807.53, 454.68], [833.11, 448.33],
-      [857.51, 458.33], [871.28, 480.81], [869.1, 507.08], [851.82, 526.99], [826.11, 532.83], [801.92, 522.36],
-      [772.6, 529.84], [750.36, 549.48], [720.6, 544.28], [690.68, 550.92], [661.36, 558.4], [653.8, 588.32],
-      [632.88, 565.84], [602.76, 573.32], [574.08, 581.6], [561.36, 608.52], [538.08, 627.88], [538.08, 658.12],
+      [306.64, 599.2], [335.96, 591.76], [365.28, 584.28], [394.8, 576], [424.08, 568.52], [458.04, 567.08],
+      [442.96, 539.72], [427.88, 512.36], [412.56, 485.8], [398.08, 459.24], [369.32, 459.32], [385.08, 433.52],
+      [360.4, 414.4], [357.24, 384.24], [344.2, 358.52], [329.72, 331.96], [305.64, 313.68], [303.56, 282.72],
+      [288.88, 256.96], [274.4, 230.44], [259.92, 203.88], [244.88, 176.48], [215.84, 171.72], [191.04, 153.28],
+      [178.76, 125.64], [180.28, 95.48], [197.56, 70.12], [224.92, 55.64], [254.36, 55.56], [280.96, 69.92],
+      [298.36, 95.24], [300.64, 126.2], [287, 153.04], [302.92, 180.44], [317.4, 207], [331.88, 233.56],
+      [345.72, 259.28], [370.4, 278.4], [372.72, 308.56], [387.2, 335.08], [401.88, 360.84], [431.84, 359.4],
+      [446.28, 385.96], [428.04, 410.08], [441.92, 435.8], [457.24, 462.36], [471.68, 488.92], [485.92, 516.32],
+      [500.16, 543.72], [533.82, 541.17], [561.7, 532.89], [591.86, 525.41], [621.98, 517.97], [651.06, 511.33],
+      [680.34, 503.85], [709.73, 496.74], [739.12, 489.63], [768.4, 482.15], [785.29, 461.91], [810.87, 455.56],
+      [835.27, 465.56], [849.04, 488.04], [846.86, 514.31], [829.58, 534.22], [803.87, 540.06], [779.68, 529.59],
+      [750.36, 537.07], [721.88, 544.28], [692.46, 551.29], [662.54, 557.93], [633.22, 565.41], [625.66, 595.33],
+      [604.74, 572.85], [574.62, 580.33], [545.94, 588.61], [564.23, 612.69], [538.08, 627.88], [538.08, 658.12],
       [538.08, 688.36], [538.32, 717.8], [559.72, 739.16], [589.12, 739.16], [620.2, 739.16], [650.44, 739.16],
       [679.84, 739.16], [710.08, 739.16], [740.32, 739.16], [771.16, 740], [800.8, 739.16], [830.2, 739.16],
       [861.88, 740], [892.36, 739.16], [922.36, 740], [951.16, 739.16], [982.84, 740], [1004.24, 718.6],
@@ -135,10 +167,18 @@ export const SNRNA_DIAGRAMS: ReadonlyArray<PublishedSnrnaDiagram> = [
     gene: "RNU4-1",
     rnacentral: "URS00003F07BD",
     model: "RF00015",
+    revision: {
+      citation:
+        "Wersig C, Bindereif A. Conserved domains of human U4 snRNA required for snRNP and spliceosome assembly. Nucleic Acids Res 1990;18:6223-6229",
+      doi: "10.1093/nar/18.21.6223",
+      figure: "Fig. 1",
+      change: "The 3' stem-loop is added: 127-133 pair with 138-144, loop 134 to 137.",
+      moved: { from: 127, to: 144 },
+    },
     sequence:
       "AGCUUUGCGCAGUGGCAGUAUCGUAGCCAAUGAGGUCUAUCCGAGGCGCGAUUAUUGCUAAUUGAAAACUUUUCCCAAUACCCCGCCGUGACGACUUGCAAUAUAGUCGGCACUGGCAAUUUUUGACAGUCUCUACGGAGACUG",
     structure:
-      "...................(((((.(((.....((.....))..))))))))................................((((((.(((((........))))).))).)))...........................",
+      "...................(((((.(((.....((.....))..))))))))................................((((((.(((((........))))).))).))).........(((((((....)))))))",
     coordinates: [
       [50, 462.31], [80.16, 463.15], [110.31, 462.3], [140.48, 462.3], [170.64, 462.3], [200.81, 462.3],
       [230.98, 462.3], [261.14, 462.3], [291.31, 462.3], [321.48, 462.3], [351.63, 463.12], [381.79, 462.27],
@@ -161,9 +201,9 @@ export const SNRNA_DIAGRAMS: ReadonlyArray<PublishedSnrnaDiagram> = [
       [1693.44, 256.49], [1697.71, 273.07], [1693.44, 289.65], [1693.44, 319.89], [1693.44, 350.13], [1719.64, 365.25],
       [1693.44, 380.37], [1693.44, 410.61], [1693.44, 440.85], [1715.29, 461.65], [1745.45, 461.65], [1775.62, 461.65],
       [1805.79, 461.65], [1835.96, 461.65], [1866.12, 461.65], [1896.29, 461.65], [1926.46, 461.65], [1956.62, 461.65],
-      [1986.78, 462.48], [2016.93, 461.62], [2047.09, 462.44], [2049.79, 432.4], [2052.49, 402.35], [2055.19, 372.3],
-      [2057.89, 342.26], [2060.59, 312.21], [2078.6, 288.01], [2096.61, 263.81], [2114.62, 239.61], [2132.63, 215.41],
-      [2150.64, 191.21], [2168.66, 167.01], [2186.67, 142.81], [2204.68, 118.61], [2222.69, 94.41], [2240.7, 70.21],
+      [1978.47, 440.85], [1978.47, 410.61], [1978.47, 380.37], [1978.47, 350.13], [1978.47, 319.89], [1978.47, 289.65],
+      [1978.47, 259.41], [1969.78, 230.45], [1987.83, 206.18], [2018.07, 206.18], [2036.12, 230.45], [2027.43, 259.41],
+      [2027.43, 289.65], [2027.43, 319.89], [2027.43, 350.13], [2027.43, 380.37], [2027.43, 410.61], [2027.43, 440.85],
     ],
   },
   {
