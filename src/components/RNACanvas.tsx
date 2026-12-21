@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   BUBBLE_LABEL_FONT_SIZE,
@@ -398,12 +398,16 @@ export function RNACanvas({
     };
   }, [svgRef]);
   const isBubble = project.settings.theme === "bubble";
-  const bubbleRadius = isBubble
-    ? getBubbleRadius(project.nucleotides, project.stems)
-    : BUBBLE_MAX_RADIUS;
-  const bubblePositions = isBubble
-    ? spreadOverlappingBubbles(project.nucleotides, project.stems, bubbleRadius)
-    : null;
+  // Both depend on the figure only, and take a moment on an rRNA of a few
+  // thousand bases, so they are not worked out again when the view is moved.
+  const bubbleRadius = useMemo(
+    () => (isBubble ? getBubbleRadius(project.nucleotides, project.stems) : BUBBLE_MAX_RADIUS),
+    [isBubble, project.nucleotides, project.stems],
+  );
+  const bubblePositions = useMemo(
+    () => (isBubble ? spreadOverlappingBubbles(project.nucleotides, project.stems, bubbleRadius) : null),
+    [isBubble, project.nucleotides, project.stems, bubbleRadius],
+  );
   // Bubble style may nudge unpaired bases apart for display; stored coordinates stay untouched.
   const canvasNucleotides = bubblePositions
     ? project.nucleotides.map((nucleotide) => {

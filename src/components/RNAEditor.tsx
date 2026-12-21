@@ -16,7 +16,7 @@ import { projectReducer } from "@/lib/projectReducer";
 import { getAutoTitle } from "@/lib/projectTitle";
 import { RRNA_5_8S_REFERENCE_SEQUENCE } from "@/lib/rrna5_8s";
 import { RRNA_5S_REFERENCE_SEQUENCE } from "@/lib/rrna5s";
-import { SNRNA_DIAGRAMS } from "@/lib/snrnaDiagrams";
+import { PUBLISHED_DIAGRAMS } from "@/lib/snrna";
 import { formatSequenceTokens, parseSequenceInput, validateSequenceTokens } from "@/lib/sequence";
 import {
   BUILTIN_TEMPLATES,
@@ -44,7 +44,7 @@ type SidePanel = "position" | "dictionary";
 const REFERENCE_SEQUENCES: Record<string, string> = {
   rrna_5s_secondary_structure: RRNA_5S_REFERENCE_SEQUENCE,
   rrna_5_8s_secondary_structure: RRNA_5_8S_REFERENCE_SEQUENCE,
-  ...Object.fromEntries(SNRNA_DIAGRAMS.map((diagram) => [diagram.id, diagram.sequence])),
+  ...Object.fromEntries(PUBLISHED_DIAGRAMS.map((diagram) => [diagram.id, diagram.sequence])),
 };
 
 const MODE_HINTS: Record<CanvasMode, string> = {

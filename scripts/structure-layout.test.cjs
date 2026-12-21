@@ -29,6 +29,7 @@ execFileSync(
     "src/lib/rrna5_8sDiagram.ts",
     "src/lib/rrna5_8s.ts",
     "src/lib/projectTitle.ts",
+    "src/lib/rrna18sDiagram.ts",
     "src/lib/snrna.ts",
     "src/lib/snrnaDiagrams.ts",
     "src/lib/viewport.ts",
@@ -2035,6 +2036,190 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(clampZoom(100), MAX_ZOOM);
   assert.equal(clampZoom(0), MIN_ZOOM);
   assert.ok(Math.abs(zoomOut(zoomIn(1)) - 1) < 1e-9, "zoom in then out returns to the same zoom");
+}
+
+// --- 18S rRNA: the R2DT / RiboVision template of the human small subunit ------
+{
+  const { RRNA_18S_DIAGRAM, RRNA_18S_TEMPLATE_DIFFERENCES } = require(path.join(outDir, "rrna18sDiagram.js"));
+  const { buildSnrnaLayout, SNRNA_TEXT_SPACING, PUBLISHED_DIAGRAMS } = require(path.join(outDir, "snrna.js"));
+  const { SNRNA_DIAGRAMS } = require(path.join(outDir, "snrnaDiagrams.js"));
+  const { usesPublishedDiagram, findReferencePreset } = require(path.join(outDir, "templates.js"));
+  const { getStructureLabel } = require(path.join(outDir, "projectTitle.js"));
+
+  const diagram = RRNA_18S_DIAGRAM;
+  const template = getTemplateById("rrna_18s_secondary_structure", BUILTIN_TEMPLATES);
+  assert.ok(template, "18S: preset is offered");
+  assert.equal(template.moleculeType, "rRNA");
+  assert.equal(template.name, "rRNA 18S Secondary Structure");
+  assert.ok(usesPublishedDiagram(diagram.id), "18S: uses a published diagram");
+  assert.equal(getStructureLabel(template), "18S rRNA");
+  assert.deepEqual(PUBLISHED_DIAGRAMS.map((entry) => entry.id), [...SNRNA_DIAGRAMS.map((entry) => entry.id), diagram.id]);
+  assert.equal(diagram.sequence.length, 1869, "18S: NR_003286.4 has 1,869 nt");
+  assert.equal(diagram.structure.length, 1869);
+  assert.equal(diagram.coordinates.length, 1869);
+  assert.match(diagram.sequence, /^[ACGU]+$/);
+  assert.match(diagram.rnacentral, /^URS[0-9A-F]{10}$/);
+  assert.ok(diagram.source, "18S: names the publication of the template");
+
+  // The two template files kept in docs/reference: pairs (bpseq) and positions (traveler).
+  const bpseq = fs
+    .readFileSync(path.join(root, "docs/reference/r2dt-HS_SSU_3D-human-18S.bpseq"), "utf8")
+    .split("\n")
+    .filter((line) => /^\d/.test(line))
+    .map((line) => line.trim().split(/\s+/));
+  const points = [
+    ...fs
+      .readFileSync(path.join(root, "docs/reference/r2dt-HS_SSU_3D-human-18S.tr"), "utf8")
+      .matchAll(/<point x="([-\d.]+)" y="([-\d.]+)" b="(\w)"\/>/g),
+  ];
+  assert.equal(bpseq.length, 1869, "18S: template lists 1,869 positions");
+  assert.equal(points.length, 1869, "18S: template draws 1,869 positions");
+  const templateSequence = bpseq.map((row) => row[1]).join("");
+  assert.equal(points.map((point) => point[3]).join(""), templateSequence, "18S: both template files hold one sequence");
+
+  // The reference sequence differs from the template's at two positions, both unpaired.
+  const differences = [];
+  templateSequence.split("").forEach((base, index) => {
+    if (base !== diagram.sequence[index]) {
+      differences.push({ position: index + 1, template: base, reference: diagram.sequence[index] });
+    }
+  });
+  assert.deepEqual(differences, RRNA_18S_TEMPLATE_DIFFERENCES.map((entry) => ({ ...entry })), "18S: where reference and template sequence differ");
+  differences.forEach(({ position }) => {
+    assert.equal(bpseq[position - 1][2], "0", `18S: position ${position} is unpaired in the template`);
+    assert.equal(diagram.structure[position - 1], ".");
+  });
+
+  // Every position is where the template puts it, and every pair is the template's.
+  diagram.coordinates.forEach(([x, y], index) => {
+    assert.ok(Math.abs(x - Number(points[index][1])) <= 0.0051, `18S: x of position ${index + 1} is the template's`);
+    assert.ok(Math.abs(y - Number(points[index][2])) <= 0.0051, `18S: y of position ${index + 1} is the template's`);
+  });
+  const templatePairs = bpseq
+    .filter((row) => Number(row[2]) > Number(row[0]))
+    .map((row) => `${row[0]}-${row[2]}`);
+  bpseq.forEach((row) => {
+    if (row[2] !== "0") {
+      assert.equal(bpseq[Number(row[2]) - 1][2], row[0], `18S: template pair of ${row[0]} is mutual`);
+    }
+  });
+  const sequence = diagram.sequence.split("");
+  const text = buildSnrnaLayout(diagram, sequence);
+  const bubble = buildSnrnaLayout(diagram, sequence, DIAGRAM_BUBBLE_SPACING);
+  assert.equal(text.warnings.length, 0);
+  assert.deepEqual(text.stems.map((stem) => `${stem.from}-${stem.to}`).sort(), [...templatePairs].sort(), "18S: pairs drawn are the template's");
+  assert.equal(text.stems.length, 470, "18S: 470 pairs");
+  assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, 58, "18S: 58 G-U pairs");
+  assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, "18S: every pair is Watson-Crick or G-U on the reference sequence");
+  assert.match(diagram.structure, /^[.()]+$/, "18S: only nested pairs");
+  assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
+  assert.equal(text.nucleotides.filter((node) => node.positionLabel).length, 188, "18S: ticks at 1, every tenth and the last position");
+
+  assertIsPublishedDrawing("18S Letter style", text.nucleotides, diagram.coordinates, SNRNA_TEXT_SPACING);
+  assertIsPublishedDrawing("18S Bubble style", bubble.nucleotides, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+  [text, bubble].forEach((layout) => {
+    const xs = layout.nucleotides.map((node) => node.x);
+    const ys = layout.nucleotides.map((node) => node.y);
+    assert.ok(Math.min(...xs) >= 69 && Math.min(...ys) >= 69, "18S: figure keeps its margin");
+    assert.ok(Math.abs(Math.min(...xs) - (layout.recommendedCanvasWidth - Math.max(...xs))) <= 1, "18S: figure is centred across");
+    assert.ok(Math.abs(Math.min(...ys) - (layout.recommendedCanvasHeight - Math.max(...ys))) <= 1, "18S: figure is centred down");
+  });
+
+  // Bubble style: a readable circle per base, none overlapping, and no base far from its place.
+  const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+  assert.ok(radius >= 12, `18S: bubble radius ${radius.toFixed(1)} is readable`);
+  const started = Date.now();
+  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed < 4000, `18S: bubbles are placed in ${elapsed} ms`);
+  const drawn = bubble.nucleotides.map((node) => spread.get(node.pos));
+  for (let left = 0; left < drawn.length; left += 1) {
+    for (let right = left + 1; right < drawn.length; right += 1) {
+      const dx = drawn[left].x - drawn[right].x;
+      const dy = drawn[left].y - drawn[right].y;
+      if (Math.abs(dx) < radius * 2 && Math.abs(dy) < radius * 2) {
+        assert.ok(Math.hypot(dx, dy) >= radius * 2, `18S: bubbles ${left + 1} and ${right + 1} overlap on the canvas`);
+      }
+    }
+  }
+  bubble.nucleotides.forEach((node, index) => {
+    const moved = Math.hypot(node.x - drawn[index].x, node.y - drawn[index].y);
+    assert.ok(moved <= DIAGRAM_BUBBLE_SPACING, `18S: base ${node.pos} is drawn ${moved.toFixed(1)} px from its published place`);
+  });
+  bubble.stems.forEach((stem) => {
+    [stem.from, stem.to].forEach((pos) => {
+      const node = bubble.nucleotides[pos - 1];
+      const point = spread.get(pos);
+      assert.ok(node.x === point.x && node.y === point.y, `18S: paired base ${pos} is not moved`);
+    });
+  });
+
+  // The reference is recognised, and the editor path gives the same figure.
+  assert.equal(findReferencePreset(sequence), diagram.id);
+  assert.equal(findReferencePreset(diagram.sequence.replace(/U/g, "T").split("")), diagram.id);
+  const base = createDefaultProject();
+  const remapped = remapProjectToTemplate({ ...base, sequence }, template);
+  const synced = syncProjectToSequence(remapped, sequence, template);
+  assert.equal(remapped.moleculeType, "rRNA");
+  assert.equal(remapped.renderMode, "published_diagram_template");
+  assert.equal(remapped.settings.theme, "bubble");
+  assert.deepEqual(remapped.nucleotides.map((node) => [node.x, node.y]), bubble.nucleotides.map((node) => [node.x, node.y]));
+  assert.deepEqual(synced.nucleotides.map((node) => [node.x, node.y]), remapped.nucleotides.map((node) => [node.x, node.y]), "18S: editing the sequence does not move the figure");
+  assert.equal(remapped.settings.canvasWidth, bubble.recommendedCanvasWidth);
+  assert.equal(remapped.settings.canvasHeight, bubble.recommendedCanvasHeight);
+  const short = buildSnrnaLayout(diagram, sequence.slice(0, 500));
+  assert.equal(short.nucleotides.length, 1869);
+  assert.equal(short.warnings.length, 1, "18S: length mismatch is reported");
+}
+
+// --- Bubbles are spread the same way with and without the neighbour grid ------
+{
+  const { PUBLISHED_DIAGRAMS, buildSnrnaLayout } = require(path.join(outDir, "snrna.js"));
+  const same = (name, nodes, stems, radius) => {
+    const fast = spreadOverlappingBubbles(nodes, stems, radius);
+    const slow = spreadOverlappingBubbles(nodes, stems, radius, undefined, { exhaustive: true });
+    let moved = 0;
+    nodes.forEach((node) => {
+      const a = fast.get(node.pos);
+      const b = slow.get(node.pos);
+      assert.ok(a.x === b.x && a.y === b.y, `${name}: base ${node.pos} is placed the same way by both searches`);
+      moved += a.x !== node.x || a.y !== node.y ? 1 : 0;
+    });
+    return moved;
+  };
+  PUBLISHED_DIAGRAMS.filter((diagram) => diagram.sequence.length < 400).forEach((diagram) => {
+    [DIAGRAM_BUBBLE_SPACING, 22].forEach((spacing) => {
+      const layout = buildSnrnaLayout(diagram, diagram.sequence.split(""), spacing);
+      [getBubbleRadius(layout.nucleotides, layout.stems), 14].forEach((radius) => {
+        same(`${diagram.label} at ${spacing}`, layout.nucleotides, layout.stems, radius);
+      });
+    });
+  });
+  // The first 420 positions of 18S, with their pairs: crowded enough to move many bases.
+  const eighteen = PUBLISHED_DIAGRAMS.find((diagram) => diagram.id === "rrna_18s_secondary_structure");
+  const part = buildSnrnaLayout(eighteen, eighteen.sequence.split(""), 22);
+  const nodes = part.nucleotides.slice(0, 420);
+  const stems = part.stems.filter((stem) => stem.from <= 420 && stem.to <= 420);
+  assert.ok(same("18S positions 1-420", nodes, stems, 14) >= 100, "18S positions 1-420: the comparison moves many bases");
+  // Scattered points with no pairs: every base may move, and some start on top of each other.
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const crowd = Array.from({ length: 260 }, (_, index) => ({
+    pos: index + 1,
+    base: "A",
+    x: Math.round(200 + random() * 420),
+    y: Math.round(200 + random() * 420),
+    visible: true,
+  }));
+  crowd[11].x = crowd[10].x;
+  crowd[11].y = crowd[10].y;
+  assert.ok(
+    same("scattered points", crowd, [{ from: 1, to: 2 }, { from: 40, to: 90 }], 12) >= 200,
+    "scattered points: the comparison moves most bases",
+  );
 }
 
 // --- PDF and AI export: a vector page with the text kept as text -------------

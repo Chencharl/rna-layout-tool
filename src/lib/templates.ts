@@ -9,7 +9,8 @@ import {
   RRNA_5_8S_CANONICAL_LENGTH,
   RRNA_5_8S_REFERENCE_SEQUENCE,
 } from "./rrna5_8s";
-import { buildSnrnaLayout, getSnrnaDiagram } from "./snrna";
+import { RRNA_18S_DIAGRAM } from "./rrna18sDiagram";
+import { buildSnrnaLayout, getSnrnaDiagram, PUBLISHED_DIAGRAMS } from "./snrna";
 import { SNRNA_DIAGRAMS } from "./snrnaDiagrams";
 import { buildTrnaCloverleafLayout } from "./mtTrna";
 import { buildSprinzlTRnaLayout } from "./sprinzl";
@@ -214,6 +215,17 @@ const RRNA_5_8S_TEMPLATE: RnaTemplate = {
   stems: [],
 };
 
+/** Human 18S rRNA on the R2DT / RiboVision diagram; see rrna18sDiagram.ts. */
+const RRNA_18S_TEMPLATE: RnaTemplate = {
+  id: RRNA_18S_DIAGRAM.id,
+  name: "rRNA 18S Secondary Structure",
+  moleculeType: "rRNA",
+  length: RRNA_18S_DIAGRAM.sequence.length,
+  numberingMode: "raw",
+  nucleotides: [],
+  stems: [],
+};
+
 /** One preset per published snRNA / snoRNA diagram; see snrna.ts. */
 const SNRNA_TEMPLATES: RnaTemplate[] = SNRNA_DIAGRAMS.map((diagram) => {
   const [name, kind] = diagram.label.split(" ");
@@ -268,6 +280,7 @@ export const BUILTIN_TEMPLATES: RnaTemplate[] = [
   MIRNA_HAIRPIN_TEMPLATE,
   RRNA_5S_TEMPLATE,
   RRNA_5_8S_TEMPLATE,
+  RRNA_18S_TEMPLATE,
   ...SNRNA_TEMPLATES,
   FREE_CANVAS_TEMPLATE,
 ];
@@ -301,7 +314,7 @@ export function findReferencePreset(sequence: string[]): string | undefined {
     return "rrna_5_8s_secondary_structure";
   }
 
-  return SNRNA_DIAGRAMS.find((diagram) => diagram.sequence === bases)?.id;
+  return PUBLISHED_DIAGRAMS.find((diagram) => diagram.sequence === bases)?.id;
 }
 
 export const DEFAULT_CANVAS = { width: 1280, height: 980 };
@@ -312,7 +325,7 @@ export const DEFAULT_CANVAS = { width: 1280, height: 980 };
  * figure always gets the same canvas, whatever was on it before.
  */
 export function fitCanvasToFigure(project: RnaProject): RnaProject {
-  // snRNA presets bring their own canvas, shaped like the figure (see snrna.ts).
+  // snRNA and 18S presets bring their own canvas, shaped like the figure (see snrna.ts).
   if (getSnrnaDiagram(project.templateId)) {
     return project;
   }
@@ -593,7 +606,7 @@ function remapToTemplate(
 
     return {
       ...project,
-      moleculeType: "snRNA",
+      moleculeType: template.moleculeType,
       numberingMode: template.numberingMode ?? project.numberingMode,
       templateId: template.id,
       nucleotides: layout.nucleotides,
