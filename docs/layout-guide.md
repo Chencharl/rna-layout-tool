@@ -16,7 +16,7 @@
 - Titles a figure after its layout (`tRNA cloverleaf working layout`, `5S rRNA working layout`); the title follows the layout until you type your own.
 - Supports manual display position labels, including ambiguous tRNA positions such as `17A`, `20A`, and `20B`.
 - Supports separate annotation layers for modifications, bisulfite candidates, terminal chemistry, isoforms, truncations, and extensions.
-- Exports SVG, PNG, and figure JSON.
+- Exports PNG, SVG, PDF and AI (Adobe Illustrator).
 
 ## Layout Presets
 
@@ -115,7 +115,7 @@ The published diagrams show the gene with its discriminator base; the tool's fig
 
 ![Human mt-tRNA-Ser(AGY), Bubble style](mt-trna-ser-agy-bubble.svg)
 
-The same tRNA in the Publication style is in `docs/mt-trna-leu-uur-publication.svg`. All five are unedited `Export SVG` files.
+The same tRNA in the Letter style is in `docs/mt-trna-leu-uur-letter.svg`. All five are unedited `Export SVG` files.
 
 ## 5S rRNA Notes
 
@@ -135,9 +135,9 @@ The 5S figure is the published diagram of human 5S rRNA, restyled:
 
 Nothing here is predicted or arranged by the tool.
 
-| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| Published diagram (RNAcentral, R2DT) | Letter | Bubble |
 | --- | --- | --- |
-| ![Published secondary-structure diagram of human 5S rRNA](reference/rnacentral-URS000002B0D5-human-5S.svg) | ![Human 5S rRNA, Publication theme](rrna-5s-publication.svg) | ![Human 5S rRNA, Bubble theme](rrna-5s-bubble.svg) |
+| ![Published secondary-structure diagram of human 5S rRNA](reference/rnacentral-URS000002B0D5-human-5S.svg) | ![Human 5S rRNA, Letter style](rrna-5s-letter.svg) | ![Human 5S rRNA, Bubble theme](rrna-5s-bubble.svg) |
 
 Sequences from other species are drawn on the same pairing; pairs that are not Watson-Crick or G·U for the pasted sequence are marked.
 
@@ -155,9 +155,9 @@ Base positions come from the same published diagram. The 5′ strand runs down f
 
 Two things differ from the published diagram, both at the ends. Its template starts at position 3 and squeezes positions 1 and 2 onto that spot; here they continue the line of the 5′ strand. Extra bases beyond either end (the mature form, a 5′-extended form) continue the strand they extend, one step apart.
 
-| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| Published diagram (RNAcentral, R2DT) | Letter | Bubble |
 | --- | --- | --- |
-| ![Published secondary-structure diagram of human 5.8S rRNA](reference/rnacentral-URS00006CE1FB-human-5_8S.svg) | ![Human 5.8S rRNA, Publication theme](rrna-5_8s-publication.svg) | ![Human 5.8S rRNA, Bubble theme](rrna-5_8s-bubble.svg) |
+| ![Published secondary-structure diagram of human 5.8S rRNA](reference/rnacentral-URS00006CE1FB-human-5_8S.svg) | ![Human 5.8S rRNA, Letter style](rrna-5_8s-letter.svg) | ![Human 5.8S rRNA, Bubble theme](rrna-5_8s-bubble.svg) |
 
 ## snRNA and snoRNA Notes
 
@@ -186,7 +186,7 @@ In the snRNPs, U4 pairs with U6 (stems I and II) and U2 and U6 pair in the splic
 | Stem-loop 2, lower internal loop | G54 pairs with C86 | C53 G54 A55 and G84 A85 C86 are unpaired |
 | Stem-loop 3 | C98 and G110 unpaired, inside the helix | C98 pairs with G110 |
 
-Both structures have 45 pairs, 40 Watson-Crick and 5 G·U. Positions 1 to 47 and 119 to 164 are where RNAcentral draws them. Stem-loops 2 and 3 keep the published drawing and are each moved as one piece, by less than one base step, so that they meet stem-loop 1 at the junction; C48 and G91 continue the helix of stem-loop 2 by one pair, and the upper part of stem-loop 3 is moved up by a fifth of a step to seat the pair 98–110.
+Both structures have 45 pairs, 40 Watson-Crick and 5 G·U. The four-way junction keeps the round loop of the published drawing, with the same ten places on it: G16 and G91 stay where RNAcentral draws them, C47 takes the place A49 had, and stem-loop 1 (17 to 47) and stem-loop 2 (48 to 90) are each turned as one piece by one place around the loop, about 29°. Positions 1 to 16, 91 to 97 and 111 to 164 are where RNAcentral draws them; in stem-loop 3, C98 and G110 are put in line with the helix and the bases 99 to 109 above them are moved up by a fifth of a base step.
 
 **U4.** The Rfam `RF00015` seed consensus has a stem-loop after the Sm site, and the seed alignment contains this very sequence, but the RNAcentral diagram draws bases 127 to 144 as a single strand. The secondary structure of human U4 in Fig. 1 of Wersig & Bindereif 1990 (Nucleic Acids Res 18:6223-6229, [doi:10.1093/nar/18.21.6223](https://doi.org/10.1093/nar/18.21.6223)) shows it as the 3′ stem-loop: 127–144, 128–143, 129–142, 130–141, 131–140, 132–139, 133–138, all Watson-Crick, with the loop U134 A135 C136 G137. The preset adds these seven pairs (the inner four are the ones in the Rfam seed consensus). Positions 1 to 126 are where RNAcentral draws them; the stem-loop stands on the strand after the Sm site in the same way as the central stem-loop before it. The U4 of that figure has one more G at the 3′ end than the 144-nt reference used here.
 
@@ -204,7 +204,7 @@ The Rfam consensus for U6 (`RF00026`) has one helix, the first five pairs of the
 
 What is and is not taken from that figure:
 
-- The pairs are those of the figure, read from it base by base; the tests list them one by one. A Watson-Crick pair is a line, a G·U pair a filled dot (Bubble) or a green line (Publication), any other pair an open circle, as the figure marks them.
+- The pairs are those of the figure, read from it base by base; the tests list them one by one. A Watson-Crick pair is a line, a G·U pair a filled dot (Bubble) or a green line (Letter), any other pair an open circle, as the figure marks them.
 - The arrangement is that of the figure: the internal stem-loop stands on top of the telestem on one axis, the asymmetric bulge opens to their left, the 5′ stem-loop stands at the lower left and the 3′ tail runs to the right. The figure is an image, so the position of each base is laid out by this tool, on an even grid.
 - The 3′ tail of the figure ends with one more U than the 106-nt reference sequence used here. Positions 1 to 106 are the same.
 - The authors state that the structure of human U6 in the U6 snRNP has not been determined by experiment and that the figure is drawn after yeast U6. Human U6 has the 5′ stem-loop, the internal stem-loop and the 3′ tail; the telestem and the asymmetric bulge are the putative parts. Pairs can be removed or added by hand with `Edit pairs`.
@@ -212,16 +212,16 @@ What is and is not taken from that figure:
 
 A preset draws its reference sequence. A pasted sequence of the same length is written onto the same positions, so modified residues can be marked; a sequence of another length shows the reference with a notice, because the published diagram has no place for extra or missing bases.
 
-| Published diagram (RNAcentral, R2DT) | Publication | Bubble |
+| Published diagram (RNAcentral, R2DT) | Letter | Bubble |
 | --- | --- | --- |
-| ![Published secondary-structure diagram of human U1 snRNA](reference/rnacentral-URS000032B6B6-human-U1.svg) | ![Human U1 snRNA, Publication theme](snrna-u1-publication.svg) | ![Human U1 snRNA, Bubble theme](snrna-u1-bubble.svg) |
-| ![Published secondary-structure diagram of human U5 snRNA](reference/rnacentral-URS00006D109F-human-U5.svg) | ![Human U5 snRNA, Publication theme](snrna-u5-publication.svg) | ![Human U5 snRNA, Bubble theme](snrna-u5-bubble.svg) |
+| ![Published secondary-structure diagram of human U1 snRNA](reference/rnacentral-URS000032B6B6-human-U1.svg) | ![Human U1 snRNA, Letter style](snrna-u1-letter.svg) | ![Human U1 snRNA, Bubble theme](snrna-u1-bubble.svg) |
+| ![Published secondary-structure diagram of human U5 snRNA](reference/rnacentral-URS00006D109F-human-U5.svg) | ![Human U5 snRNA, Letter style](snrna-u5-letter.svg) | ![Human U5 snRNA, Bubble theme](snrna-u5-bubble.svg) |
 
-Human U6 snRNA, Bubble and Publication themes (the published figure is linked in the U6 notes above):
+Human U6 snRNA, Bubble and Letter styles (the published figure is linked in the U6 notes above):
 
-| Bubble | Publication |
+| Bubble | Letter |
 | --- | --- |
-| ![Human U6 snRNA, Bubble theme](snrna-u6-bubble.svg) | ![Human U6 snRNA, Publication theme](snrna-u6-publication.svg) |
+| ![Human U6 snRNA, Bubble theme](snrna-u6-bubble.svg) | ![Human U6 snRNA, Letter style](snrna-u6-letter.svg) |
 
 For comparison, the RNAcentral diagram of the same sequence, with the 5′ stem-loop only:
 
@@ -229,7 +229,7 @@ For comparison, the RNAcentral diagram of the same sequence, with the 5′ stem-
 
 The other figures are in `docs/` (`snrna-u2-*`, `snrna-u4-*`, `snorna-u8-*`) next to their published diagrams in `docs/reference/`.
 
-The Publication style draws every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
+The Letter style draws every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
 
 ## Modification Input
 
@@ -256,12 +256,13 @@ Names can be mixed with plain bases when the residues are separated by spaces, f
 
 ## Display Themes
 
-Two figure styles are available:
+Two figure styles are available. A new figure starts in `Bubble`.
 
-- `Publication`: no circles. Each base is a plain letter, with clean pairing lines; manuscript-friendly output.
 - `Bubble`: one circle per nucleotide with the base letter inside, a thin backbone, a line for Watson-Crick pairs and a dot for G·U pairs. Modified positions are outlined in red and labelled outside the figure; anticodon positions 34-36 are blue. Turn on `Numbers on modified positions` to add the position number to each modification label.
 
-The former `Light` style is gone; a figure file saved with it opens as `Publication`, with the same coordinates.
+- `Letter`: no circles. Each base is a plain letter, with clean pairing lines.
+
+Position numbers follow one rule in every preset and both styles: nothing is numbered until a switch asks for it. `Position numbers` numbers every position of a tRNA and, on the rRNA, snRNA and snoRNA presets, position 1, every tenth position and the last one. `Numbers on modified positions` adds the number of each modified position. The preset figures in this guide were exported with `Position numbers` on, the tRNA figures with `Numbers on modified positions` on.
 
 ![Yeast tRNA-Phe in the Bubble theme](trna-phe-bubble.svg)
 
@@ -287,7 +288,7 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S and 5.8S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Publication style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
+The 5S and 5.8S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Letter style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
@@ -313,14 +314,17 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it; for U1 also that stem-loops 1 and 2 keep their published shape and that the junction keeps the published round loop. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan. Every figure in `docs/` is converted to PDF: the test checks the page size, the cross-reference table, that each text element and each shape of the SVG is on the page, and that Ψ and raised digits are written as such.
 
 ## Export Figures
 
 - The export is the whole figure, framed the same way every time. Zooming or panning the canvas does not change it.
-- Use `Export SVG` for Illustrator, PowerPoint, manuscript editing, and publication workflows.
-- Use `Export PNG` for quick sharing.
-- Use `Export JSON` to save sequence, slot mapping, pair edges, modifications, and annotations.
+- `PNG` for quick sharing; the background can be transparent.
+- `SVG` for web pages, PowerPoint and further editing. Every base is its own text element.
+- `PDF` for a vector file that prints and embeds anywhere.
+- `AI` for Adobe Illustrator: the same vector drawing as the PDF, saved with the extension Illustrator opens directly. Each base and label is an editable text object in Arial, each circle and line a path.
+
+PDF and AI are one page at one SVG unit per point. Their text is written in Arial and Arial Bold by name, without embedding the fonts, so that Illustrator opens the labels as editable text; Greek letters such as Ψ and the prime sign use the standard Symbol font. Embed the fonts when saving from Illustrator if a journal asks for embedded fonts. SVG and PNG keep the fonts of the editor.
 
 ## Deploy To Vercel
 

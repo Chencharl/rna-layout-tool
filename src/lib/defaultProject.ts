@@ -37,7 +37,7 @@ export function createDefaultProject(): RnaProject {
         canvasHeight: 980,
         nucleotideFontSize: 17,
         numberFontSize: 10,
-        theme: "publication",
+        theme: "bubble",
       },
     },
     template,
