@@ -70,12 +70,19 @@ export function getBubbleRadius(nucleotides: RnaNucleotide[], stems: RnaStem[]):
  * Display positions for every nucleotide. Paired bases keep their template
  * coordinates; unpaired bases that would overlap another bubble are nudged apart.
  * Stored coordinates are never changed.
+ *
+ * Only bubbles close to a base can touch it, so each base is compared with the
+ * bases of the grid cells around it, and a base is looked at again only after
+ * something near it has moved. The result is the same as comparing every base
+ * with every other one on every pass (`exhaustive`, kept for the tests), which
+ * takes seconds on an rRNA of a few thousand bases.
  */
 export function spreadOverlappingBubbles(
   nucleotides: RnaNucleotide[],
   stems: RnaStem[],
   radius: number,
   gap = BUBBLE_GAP,
+  options: { exhaustive?: boolean } = {},
 ): Map<number, BubblePoint> {
   const positions = new Map<number, BubblePoint>();
   const drawable = nucleotides.filter(isDrawable);
@@ -87,19 +94,84 @@ export function spreadOverlappingBubbles(
     paired.add(stem.to);
   });
 
-  const free = drawable.filter((nucleotide) => !paired.has(nucleotide.pos)).map((nucleotide) => nucleotide.pos);
   const all = drawable.map((nucleotide) => nucleotide.pos);
+  const points = all.map((pos) => positions.get(pos) as BubblePoint);
+  const isPaired = all.map((pos) => paired.has(pos));
+  const everyIndex = all.map((_, index) => index);
+  const free = everyIndex.filter((index) => !isPaired[index]);
   const required = radius * 2 + gap;
   const escapeSide = new Map<number, BubblePoint>();
+
+  // The grid needs one point per position; with repeated positions every base is compared.
+  const useGrid = !options.exhaustive && positions.size === all.length && required > 0;
+  const cellSize = required * 3;
+  const cellOf = (value: number) => Math.floor(value / cellSize);
+  const cellKey = (column: number, row: number) => (column + 32768) * 65536 + (row + 32768);
+  const cells = new Map<number, number[]>();
+  /** Count of moves so far, and for each cell the count at the last move into or out of it. */
+  let moves = 0;
+  const cellMoved = new Map<number, number>();
+  const seenAt = all.map(() => -1);
+
+  if (useGrid) {
+    points.forEach((point, index) => {
+      const key = cellKey(cellOf(point.x), cellOf(point.y));
+      const members = cells.get(key);
+      if (members) {
+        members.push(index);
+      } else {
+        cells.set(key, [index]);
+      }
+    });
+  }
+
+  /** Bases that can be within three bubble widths of a point, in drawing order. */
+  const around = (point: BubblePoint): number[] => {
+    if (!useGrid) {
+      return everyIndex;
+    }
+    const column = cellOf(point.x);
+    const row = cellOf(point.y);
+    const found: number[] = [];
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const members = cells.get(cellKey(column + dx, row + dy));
+        if (members) {
+          found.push(...members);
+        }
+      }
+    }
+    return found.sort((left, right) => left - right);
+  };
+
+  /** Whether anything in the cells around a point has moved since `since`. */
+  const changedAround = (point: BubblePoint, since: number): boolean => {
+    const column = cellOf(point.x);
+    const row = cellOf(point.y);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        if ((cellMoved.get(cellKey(column + dx, row + dy)) ?? 0) > since) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
 
   for (let iteration = 0; iteration < 200; iteration += 1) {
     let moved = false;
 
-    free.forEach((pos) => {
-      const current = positions.get(pos);
-      if (!current) {
+    free.forEach((index) => {
+      const pos = all[index];
+      const current = points[index];
+
+      // Nothing near this base has moved since it was last looked at: it would not move now either.
+      if (useGrid && !changedAround(current, seenAt[index])) {
         return;
       }
+      seenAt[index] = moves;
+      const startX = current.x;
+      const startY = current.y;
 
       // A base squeezed between two paired bases on one line (a bulge drawn
       // inside a helix) is pushed back and forth along that line and never
@@ -116,11 +188,11 @@ export function spreadOverlappingBubbles(
       let nearX = 0;
       let nearY = 0;
       let nearCount = 0;
-      all.forEach((otherPos) => {
-        const other = otherPos === pos ? undefined : positions.get(otherPos);
-        if (!other) {
+      around(current).forEach((otherIndex) => {
+        if (all[otherIndex] === pos) {
           return;
         }
+        const other = points[otherIndex];
         const dx = current.x - other.x;
         const dy = current.y - other.y;
         const distance = Math.hypot(dx, dy);
@@ -136,7 +208,7 @@ export function spreadOverlappingBubbles(
         netX += dx / distance;
         netY += dy / distance;
         overlapping += 1;
-        onlyFixed = onlyFixed && paired.has(otherPos);
+        onlyFixed = onlyFixed && isPaired[otherIndex];
         if (total === 0) {
           axisX = dx / distance;
           axisY = dy / distance;
@@ -155,28 +227,32 @@ export function spreadOverlappingBubbles(
         side = { x: sideX, y: sideY };
         escapeSide.set(pos, side);
       }
+      let pushed = false;
       if (side && total > 0) {
         current.x += side.x * total * 0.5;
         current.y += side.y * total * 0.5;
-        moved = true;
+        pushed = true;
       }
 
-      all.forEach((otherPos) => {
+      // The base moves while it is pushed. The bases around it are looked up
+      // again once it has gone far enough to meet bases outside the cells read.
+      let candidates = around(current);
+      let readX = current.x;
+      let readY = current.y;
+      for (let cursor = 0; cursor < candidates.length; cursor += 1) {
+        const otherIndex = candidates[cursor];
+        const otherPos = all[otherIndex];
         if (otherPos === pos) {
-          return;
+          continue;
         }
 
-        const other = positions.get(otherPos);
-        if (!other) {
-          return;
-        }
-
+        const other = points[otherIndex];
         let dx = current.x - other.x;
         let dy = current.y - other.y;
         let distance = Math.hypot(dx, dy);
 
         if (distance >= required) {
-          return;
+          continue;
         }
 
         if (distance < 0.01) {
@@ -186,12 +262,47 @@ export function spreadOverlappingBubbles(
           distance = 1;
         }
 
-        const share = paired.has(otherPos) ? 1 : 0.5;
+        const share = isPaired[otherIndex] ? 1 : 0.5;
         const push = (required - distance) * share * 0.5;
         current.x += (dx / distance) * push;
         current.y += (dy / distance) * push;
-        moved = true;
-      });
+        pushed = true;
+
+        if (useGrid && (Math.abs(current.x - readX) > required * 2 || Math.abs(current.y - readY) > required * 2)) {
+          candidates = around(current);
+          readX = current.x;
+          readY = current.y;
+          cursor = -1;
+          while (cursor + 1 < candidates.length && candidates[cursor + 1] <= otherIndex) {
+            cursor += 1;
+          }
+        }
+      }
+
+      if (!pushed) {
+        return;
+      }
+      moved = true;
+
+      if (useGrid) {
+        moves += 1;
+        const before = cellKey(cellOf(startX), cellOf(startY));
+        const after = cellKey(cellOf(current.x), cellOf(current.y));
+        cellMoved.set(before, moves);
+        if (after !== before) {
+          cellMoved.set(after, moves);
+          const left = cells.get(before);
+          if (left) {
+            left.splice(left.indexOf(index), 1);
+          }
+          const joined = cells.get(after);
+          if (joined) {
+            joined.push(index);
+          } else {
+            cells.set(after, [index]);
+          }
+        }
+      }
     });
 
     if (!moved) {

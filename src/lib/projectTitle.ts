@@ -11,6 +11,7 @@ const STRUCTURE_LABELS: Record<string, string> = {
   mirna_hairpin: "miRNA hairpin",
   rrna_5s_secondary_structure: "5S rRNA",
   rrna_5_8s_secondary_structure: "5.8S rRNA",
+  rrna_18s_secondary_structure: "18S rRNA",
   snrna_u1: "U1 snRNA",
   snrna_u2: "U2 snRNA",
   snrna_u4: "U4 snRNA",
