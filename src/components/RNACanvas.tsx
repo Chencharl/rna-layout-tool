@@ -62,7 +62,7 @@ type DragState =
     };
 
 const THEME_STYLES = {
-  publication: {
+  letter: {
     background: "#ffffff",
     stroke: "#111827",
     base: "#050505",
@@ -414,7 +414,6 @@ export function RNACanvas({
   const orderedNucleotides = [...canvasNucleotides].sort((left, right) => left.pos - right.pos);
   const isConventionalTRna =
     project.moleculeType === "tRNA" && project.templateId === "trna_classic";
-  const isFiveSRrna = project.templateId === "rrna_5s_secondary_structure";
   const isRrnaTemplate = usesPublishedDiagram(project.templateId);
   const sequenceOrderedNucleotides = [...canvasNucleotides]
     .filter((nucleotide) => nucleotide.sequenceIndex !== undefined)
@@ -465,10 +464,30 @@ export function RNACanvas({
         segment.to.sequenceIndex === segment.from.sequenceIndex + 1
       );
     });
-  // 5S text figures: numbers keep clear of the bases, the pair lines and each other.
+  // One rule for position numbers in every preset and both styles: nothing is
+  // numbered until a switch asks for it. "Position numbers" numbers every
+  // position of a tRNA and the ticks of a published diagram (1, every tenth
+  // position, the last); "Numbers on modified positions" adds the modified ones.
+  const getPositionText = (nucleotide: (typeof canvasNucleotides)[number]) =>
+    nucleotide.positionLabel ??
+    nucleotide.sprinzlLabel ??
+    nucleotide.sequenceIndex?.toString() ??
+    getDisplayPosition(nucleotide.pos, project.numberingMode);
+  const getNumberText = (nucleotide: (typeof canvasNucleotides)[number]): string | undefined => {
+    if (nucleotide.status === "missing") {
+      return undefined;
+    }
+    if (!project.settings.showPositionNumbers) {
+      return nucleotide.modification && project.settings.showOnlyModifiedPositions
+        ? getPositionText(nucleotide) || undefined
+        : undefined;
+    }
+    return (isRrnaTemplate && !nucleotide.modification ? nucleotide.positionLabel : getPositionText(nucleotide)) || undefined;
+  };
+  // Letter figures of published diagrams: numbers keep clear of the bases, the pair lines and each other.
   const numberObstacles: Array<{ x: number; y: number }> = [];
   const numberSpots = new Map<number, { x: number; y: number }>();
-  if (isFiveSRrna && !isBubble) {
+  if (isRrnaTemplate && !isBubble) {
     const visibleByPos = new Map(
       canvasNucleotides
         .filter((nucleotide) => nucleotide.status !== "missing")
@@ -491,6 +510,7 @@ export function RNACanvas({
     // Placed in 5'→3' order; each number then counts as taken space for the next ones.
     [...visibleByPos.values()]
       .sort((left, right) => left.pos - right.pos)
+      .filter((nucleotide) => getNumberText(nucleotide) !== undefined)
       .forEach((nucleotide) => {
         const spot = getClearLabelPosition(nucleotide, numberObstacles, 19);
         numberSpots.set(nucleotide.pos, spot);
@@ -508,11 +528,7 @@ export function RNACanvas({
         return;
       }
 
-      const positionText =
-        nucleotide.positionLabel ??
-        nucleotide.sprinzlLabel ??
-        nucleotide.sequenceIndex?.toString() ??
-        getDisplayPosition(nucleotide.pos, project.numberingMode);
+      const positionText = getPositionText(nucleotide);
 
       if (nucleotide.modification) {
         const showPosition =
@@ -521,11 +537,11 @@ export function RNACanvas({
           nucleotide.pos,
           `${formatBubbleModification(nucleotide.modification)}${showPosition && positionText ? ` ${positionText}` : ""}`,
         );
-      } else if (project.settings.showPositionNumbers && positionText) {
-        bubbleLabelText.set(nucleotide.pos, positionText);
-      } else if (isRrnaTemplate && nucleotide.positionLabel) {
-        // rRNA templates label every tenth position; keep those ticks in bubble figures.
-        bubbleLabelText.set(nucleotide.pos, nucleotide.positionLabel);
+      } else {
+        const numberText = getNumberText(nucleotide);
+        if (numberText) {
+          bubbleLabelText.set(nucleotide.pos, numberText);
+        }
       }
     });
   }
@@ -824,6 +840,28 @@ export function RNACanvas({
                 );
               }
 
+              if (stem.pairStatus === "custom") {
+                // A pair that is neither Watson-Crick nor G·U (A·A, G·A, A·C):
+                // an open circle, as in the Bubble theme, not the line of a Watson-Crick pair.
+                return (
+                  <circle
+                    key={`${stem.from}-${stem.to}`}
+                    cx={(from.x + to.x) / 2}
+                    cy={(from.y + to.y) / 2}
+                    r="2.6"
+                    fill={theme.background}
+                    stroke={theme.accent}
+                    strokeWidth="1.3"
+                    pointerEvents={mode === "edit-bonds" ? "visible" : "none"}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onRemoveStem(stem);
+                    }}
+                  />
+                );
+              }
+
               return (
                 <line
                   key={`${stem.from}-${stem.to}`}
@@ -954,15 +992,9 @@ export function RNACanvas({
                 fill="transparent"
                 stroke="transparent"
               />
-              {!isBubble && (project.settings.showPositionNumbers ||
-                isFiveSRrna ||
-                (project.settings.showOnlyModifiedPositions && nucleotide.modification)) && (
+              {!isBubble && (
                 (() => {
-                  const displayLabel =
-                    nucleotide.positionLabel ??
-                    nucleotide.sprinzlLabel ??
-                    nucleotide.sequenceIndex?.toString() ??
-                    getDisplayPosition(nucleotide.pos, project.numberingMode);
+                  const displayLabel = getNumberText(nucleotide);
 
                   if (!displayLabel) {
                     return null;
@@ -970,7 +1002,7 @@ export function RNACanvas({
 
                   const numberPosition = isConventionalTRna
                     ? getRadialLabelPosition(nucleotide, canvasCenter, tRnaNodeRadius + 9)
-                    : isFiveSRrna
+                    : isRrnaTemplate
                       ? (numberSpots.get(nucleotide.pos) ?? { x: nucleotide.x + 20, y: nucleotide.y - 14 })
                       : { x: nucleotide.x + 22, y: nucleotide.y - 18 };
 
@@ -983,11 +1015,11 @@ export function RNACanvas({
                       fontSize={
                         isConventionalTRna
                           ? Math.max(project.settings.numberFontSize, 9)
-                          : isFiveSRrna
+                          : isRrnaTemplate
                             ? Math.max(project.settings.numberFontSize - 1, 8)
                             : project.settings.numberFontSize
                       }
-                      fill={isFiveSRrna ? "#9ca3af" : theme.number}
+                      fill={isRrnaTemplate ? "#9ca3af" : theme.number}
                       fontFamily="'IBM Plex Mono', 'SFMono-Regular', monospace"
                       fontWeight="600"
                       pointerEvents="none"

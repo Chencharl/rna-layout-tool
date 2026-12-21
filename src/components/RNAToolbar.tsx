@@ -39,8 +39,8 @@ type RNAToolbarProps = {
 };
 
 const THEMES: Array<{ value: RnaProject["settings"]["theme"]; label: string }> = [
-  { value: "publication", label: "Publication" },
   { value: "bubble", label: "Bubble" },
+  { value: "letter", label: "Letter" },
 ];
 
 export function RNAToolbar({

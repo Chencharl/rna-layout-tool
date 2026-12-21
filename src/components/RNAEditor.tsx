@@ -10,13 +10,8 @@ import { filterCurrentAnnotations, getCatalogItem } from "@/lib/biology";
 import { createDefaultProject } from "@/lib/defaultProject";
 import { exportSvgMarkupToPng } from "@/lib/exportPng";
 import { createStandaloneSvgMarkup, getSvgFilename } from "@/lib/exportSvg";
-import {
-  downloadText,
-  parseProjectFile,
-  parseTemplateFile,
-  serializeFigureData,
-  slugifyTitle,
-} from "@/lib/projectIO";
+import { svgMarkupToPdf } from "@/lib/exportPdf";
+import { downloadText, slugifyTitle } from "@/lib/projectIO";
 import { projectReducer } from "@/lib/projectReducer";
 import { getAutoTitle } from "@/lib/projectTitle";
 import { RRNA_5_8S_REFERENCE_SEQUENCE } from "@/lib/rrna5_8s";
@@ -128,7 +123,7 @@ function getStemAlignmentGroup(
 
 export function RNAEditor() {
   const [project, dispatch] = useReducer(projectReducer, INITIAL_PROJECT);
-  const [templates, setTemplates] = useState<RnaTemplate[]>(BUILTIN_TEMPLATES);
+  const templates: RnaTemplate[] = BUILTIN_TEMPLATES;
   const [sequenceText, setSequenceText] = useState(() =>
     formatSequenceTokens(INITIAL_PROJECT.sequence),
   );
@@ -149,9 +144,6 @@ export function RNAEditor() {
   const [bondStartPos, setBondStartPos] = useState<number | null>(null);
   const [transparentPng, setTransparentPng] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
-  const projectInputRef = useRef<HTMLInputElement>(null);
-  const templateInputRef = useRef<HTMLInputElement>(null);
-  const importMenuRef = useRef<HTMLDetailsElement>(null);
 
   const selectedNucleotide = useMemo(
     () => project.nucleotides.find((nucleotide) => nucleotide.pos === selectedPos),
@@ -327,68 +319,6 @@ export function RNAEditor() {
     dispatch({ type: "update_setting", key, value });
   }
 
-  async function handleProjectImport(file: File) {
-    const text = await file.text();
-    const result = parseProjectFile(text);
-
-    if (result.errors.length > 0 || !result.project) {
-      setEditorMessage({
-        id: "project-import-failed",
-        level: "error",
-        text: result.errors.join(" "),
-      });
-      return;
-    }
-
-    if (
-      result.embeddedTemplate &&
-      !templates.some((template) => template.id === result.embeddedTemplate?.id)
-    ) {
-      setTemplates((current) => [...current, result.embeddedTemplate as RnaTemplate]);
-    }
-
-    replaceProject(result.project);
-    setTitleIsAuto(false);
-    setEditorMessage({
-      id: "project-import-success",
-      level: "success",
-      text: `Imported project "${result.project.title}".`,
-    });
-  }
-
-  async function handleTemplateImport(file: File) {
-    const text = await file.text();
-    const result = parseTemplateFile(text);
-
-    if (result.errors.length > 0 || !result.template) {
-      setEditorMessage({
-        id: "template-import-failed",
-        level: "error",
-        text: result.errors.join(" "),
-      });
-      return;
-    }
-
-    setTemplates((current) => {
-      const withoutOld = current.filter((template) => template.id !== result.template?.id);
-      return [...withoutOld, result.template as RnaTemplate];
-    });
-
-    setEditorMessage({
-      id: "template-import-success",
-      level: "success",
-      text: `Template "${result.template.name}" is available in the selector.`,
-    });
-  }
-
-  function handleExportProject() {
-    downloadText(
-      serializeFigureData(project),
-      `${slugifyTitle(project.title)}-figure.json`,
-      "application/json",
-    );
-  }
-
   function handleExportSvg() {
     if (!svgRef.current) {
       return;
@@ -422,6 +352,48 @@ export function RNAEditor() {
         id: "png-failure",
         level: "error",
         text: error instanceof Error ? error.message : "PNG export failed.",
+      });
+    }
+  }
+
+  // PDF and AI are the same vector file: Illustrator opens PDF, and a PDF named .ai opens in it directly.
+  function handleExportVector(extension: "pdf" | "ai") {
+    if (!svgRef.current) {
+      return;
+    }
+
+    const label = extension.toUpperCase();
+    try {
+      const markup = createStandaloneSvgMarkup(svgRef.current, project.title, getFigureViewBox(project));
+      const result = svgMarkupToPdf(markup, { title: project.title, creationDate: new Date() });
+      const blob = new Blob([result.bytes.buffer as ArrayBuffer], {
+        type: extension === "pdf" ? "application/pdf" : "application/illustrator",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${slugifyTitle(project.title)}.${extension}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+
+      const left: string[] = [];
+      const skipped = Object.entries(result.skipped);
+      if (skipped.length > 0) {
+        left.push(`not drawn: ${skipped.map(([tag, count]) => `${count} ${tag}`).join(", ")}`);
+      }
+      if (result.unsupportedCharacters.length > 0) {
+        left.push(`written as "?": ${result.unsupportedCharacters.join(" ")}`);
+      }
+      setEditorMessage(
+        left.length > 0
+          ? { id: `${extension}-partial`, level: "warning", text: `${label} export completed, but ${left.join("; ")}.` }
+          : { id: `${extension}-success`, level: "success", text: `${label} export completed.` },
+      );
+    } catch (error) {
+      setEditorMessage({
+        id: `${extension}-failure`,
+        level: "error",
+        text: error instanceof Error ? error.message : `${label} export failed.`,
       });
     }
   }
@@ -634,12 +606,6 @@ export function RNAEditor() {
       selectedNucleotide.pos.toString()
     : null;
 
-  function closeImportMenu() {
-    if (importMenuRef.current) {
-      importMenuRef.current.open = false;
-    }
-  }
-
   function handleThemeChange(value: RnaProject["settings"]["theme"]) {
     const isRrnaTemplate = usesPublishedDiagram(project.templateId);
     const crossesBubble = (value === "bubble") !== (project.settings.theme === "bubble");
@@ -710,39 +676,24 @@ export function RNAEditor() {
         </div>
 
         <div className="topbar-actions">
-          <details className="menu" ref={importMenuRef}>
-            <summary className="button">Import</summary>
-            <div className="menu-list">
-              <button
-                type="button"
-                onClick={() => {
-                  closeImportMenu();
-                  projectInputRef.current?.click();
-                }}
-              >
-                Project JSON
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  closeImportMenu();
-                  templateInputRef.current?.click();
-                }}
-              >
-                Template JSON
-              </button>
-            </div>
-          </details>
           <span className="action-label">Export</span>
           <div className="button-group">
-            <button type="button" className="button" onClick={handleExportProject}>
-              JSON
-            </button>
             <button type="button" className="button" onClick={() => void handleExportPng()}>
               PNG
             </button>
-            <button type="button" className="button primary" onClick={handleExportSvg}>
+            <button type="button" className="button" onClick={handleExportSvg}>
               SVG
+            </button>
+            <button type="button" className="button" onClick={() => handleExportVector("pdf")}>
+              PDF
+            </button>
+            <button
+              type="button"
+              className="button"
+              title="Adobe Illustrator"
+              onClick={() => handleExportVector("ai")}
+            >
+              AI
             </button>
           </div>
         </div>
@@ -951,32 +902,6 @@ export function RNAEditor() {
         </aside>
       </div>
 
-      <input
-        ref={projectInputRef}
-        type="file"
-        accept="application/json"
-        className="hidden-input"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) {
-            void handleProjectImport(file);
-          }
-          event.target.value = "";
-        }}
-      />
-      <input
-        ref={templateInputRef}
-        type="file"
-        accept="application/json"
-        className="hidden-input"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) {
-            void handleTemplateImport(file);
-          }
-          event.target.value = "";
-        }}
-      />
     </div>
   );
 }

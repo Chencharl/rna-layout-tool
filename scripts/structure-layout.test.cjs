@@ -36,6 +36,7 @@ execFileSync(
     "src/lib/modificationDictionary.ts",
     "src/lib/mtTrna.ts",
     "src/lib/mtTrnaReferences.ts",
+    "src/lib/exportPdf.ts",
     "--outDir",
     outDir,
     "--module",
@@ -1079,8 +1080,8 @@ assert.equal(human5S.length, 120, "human 5S reference is 120 nt");
 
 // Theme decides which coordinates an rRNA template gets.
 const rrna5sBase = { ...createDefaultProject(), sequence: human5S.split("") };
-const rrna5sPublication = remapProjectToTemplate(
-  { ...rrna5sBase, settings: { ...rrna5sBase.settings, theme: "publication" } },
+const rrna5sLetter = remapProjectToTemplate(
+  { ...rrna5sBase, settings: { ...rrna5sBase.settings, theme: "letter" } },
   rrna5sTemplate,
 );
 const rrna5sBubble = remapProjectToTemplate(
@@ -1088,26 +1089,26 @@ const rrna5sBubble = remapProjectToTemplate(
   rrna5sTemplate,
 );
 assert.deepEqual(
-  rrna5sPublication.nucleotides.map((node) => [node.x, node.y]),
+  rrna5sLetter.nucleotides.map((node) => [node.x, node.y]),
   RRNA_5S_TEMPLATE_ROWS.map((row) => [row.x, row.y]),
-  "Publication theme keeps the fixed 5S template coordinates",
+  "Letter style keeps the fixed 5S template coordinates",
 );
 assert.notDeepEqual(
   rrna5sBubble.nucleotides.map((node) => [node.x, node.y]),
-  rrna5sPublication.nucleotides.map((node) => [node.x, node.y]),
+  rrna5sLetter.nucleotides.map((node) => [node.x, node.y]),
   "Bubble theme draws the 5S template at its own size",
 );
 {
-  // Same drawing, only larger: Bubble coordinates are the Publication ones scaled about the centre.
+  // Same drawing, only larger: Bubble coordinates are the Letter ones scaled about the centre.
   const centre = (nodes) => ({
     x: (Math.min(...nodes.map((node) => node.x)) + Math.max(...nodes.map((node) => node.x))) / 2,
     y: (Math.min(...nodes.map((node) => node.y)) + Math.max(...nodes.map((node) => node.y))) / 2,
   });
-  const from = centre(rrna5sPublication.nucleotides);
+  const from = centre(rrna5sLetter.nucleotides);
   const to = centre(rrna5sBubble.nucleotides);
   const factor = DIAGRAM_BUBBLE_SPACING / DIAGRAM_TEXT_SPACING;
   rrna5sBubble.nucleotides.forEach((node, index) => {
-    const source = rrna5sPublication.nucleotides[index];
+    const source = rrna5sLetter.nucleotides[index];
     assert.ok(
       Math.abs(node.x - to.x - (source.x - from.x) * factor) <= 2 &&
         Math.abs(node.y - to.y - (source.y - from.y) * factor) <= 2,
@@ -1121,7 +1122,7 @@ assert.notDeepEqual(
     "the canvas grows to hold the larger 5S figure",
   );
 }
-assert.deepEqual(rrna5sBubble.stems, rrna5sPublication.stems, "Bubble theme never changes the template pairing");
+assert.deepEqual(rrna5sBubble.stems, rrna5sLetter.stems, "Bubble theme never changes the template pairing");
 const rrna5sBubbleEdited = syncProjectToSequence(rrna5sBubble, human5S.split(""), rrna5sTemplate);
 assert.deepEqual(
   rrna5sBubbleEdited.nucleotides.map((node) => [node.x, node.y]),
@@ -1653,9 +1654,9 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const expected = {
     snrna_u1: { length: 164, pairs: 45, wobble: 5 },
     snrna_u2: { length: 188, pairs: 41, wobble: 3 },
-    snrna_u4: { length: 144, pairs: 21, wobble: 1 },
+    snrna_u4: { length: 144, pairs: 28, wobble: 1 },
     snrna_u5: { length: 116, pairs: 30, wobble: 2 },
-    snrna_u6: { length: 106, pairs: 5, wobble: 0 },
+    snrna_u6: { length: 106, pairs: 29, wobble: 4, other: 9 },
     snorna_u8: { length: 136, pairs: 24, wobble: 2 },
   };
   assert.deepEqual(SNRNA_DIAGRAMS.map((diagram) => diagram.id), Object.keys(expected), "six snRNA / snoRNA presets");
@@ -1680,7 +1681,15 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.equal(text.warnings.length, 0, `${diagram.label}: reference sequence fits without warnings`);
     assert.equal(text.stems.length, want.pairs, `${diagram.label}: pair count of the published structure`);
     assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, want.wobble, `${diagram.label}: G-U pairs`);
-    assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, `${diagram.label}: no non-canonical pair`);
+    assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, want.other ?? 0, `${diagram.label}: non-canonical pairs`);
+    // Only U6 takes its structure from the literature instead of RNAcentral.
+    assert.equal(diagram.source !== undefined, diagram.id === "snrna_u6", `${diagram.label}: structure source`);
+    // U1 and U4 are RNAcentral diagrams corrected against a second publication.
+    assert.equal(
+      diagram.revision !== undefined,
+      diagram.id === "snrna_u1" || diagram.id === "snrna_u4",
+      `${diagram.label}: corrected against a second publication`,
+    );
     assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
 
     // Pairs drawn are exactly those of the published dot-bracket string.
@@ -1762,6 +1771,207 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.ok(minX >= 69 && minX <= 71 && minY >= 69 && minY <= 71, `${diagram.label}: canvas is the figure plus its margin`);
   });
 
+  // --- U6: the structure of Fig. 4 in Didychuk, Butcher & Brow 2018 ---------
+  {
+    const u6 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u6");
+    assert.equal(u6.source.doi, "10.1261/rna.065136.117");
+    // The pairs of the figure, element by element, with the symbol it prints.
+    const figure = {
+      "5' stem-loop": "1-19 2-18 3-17 4-16 5-15 7-14 8-13",
+      telestem: "24.95 26*93 27.92 28.91 29.90 30-89 31*88 33*86 34*85",
+      "internal stem-loop": "53.82 54-81 55-80 56.79 57-78 58-77 59.76 60-75 61.73 62-72 63-71 64-70 65.69",
+    };
+    const layout = buildSnrnaLayout(u6, u6.sequence.split(""));
+    const drawnPairs = new Map(layout.stems.map((stem) => [`${stem.from}-${stem.to}`, stem.pairStatus]));
+    const symbols = { "-": "normal", "*": "wobble", ".": "custom" };
+    let count = 0;
+    Object.entries(figure).forEach(([element, list]) => {
+      list.split(" ").forEach((entry) => {
+        const [, from, symbol, to] = entry.match(/^(\d+)([-*.])(\d+)$/);
+        assert.equal(drawnPairs.get(`${from}-${to}`), symbols[symbol], `U6 ${element}: ${entry}`);
+        count += 1;
+      });
+    });
+    assert.equal(count, layout.stems.length, "U6: no pair beyond the figure");
+    // The RNAcentral diagram (Rfam RF00026) has the first five pairs of the 5' stem-loop.
+    ["1-19", "2-18", "3-17", "4-16", "5-15"].forEach((pair) => assert.ok(drawnPairs.has(pair)));
+
+    const at = (pos) => layout.nucleotides[pos - 1];
+    // Stems stand upright: the two bases of a pair are level, rows one step apart.
+    layout.stems.forEach((stem) => {
+      assert.ok(Math.abs(at(stem.from).y - at(stem.to).y) < 0.01, `U6: pair ${stem.from}-${stem.to} is level`);
+      assert.ok(at(stem.from).x < at(stem.to).x, `U6: 5' strand of ${stem.from}-${stem.to} on the left`);
+    });
+    // Arrangement of the figure: internal stem-loop on top of the telestem, on one axis;
+    // the asymmetric bulge to their left; the 5' stem-loop lower left; the tail to the right.
+    assert.ok(Math.abs(at(24).x - at(65).x) < 0.01 && Math.abs(at(95).x - at(69).x) < 0.01, "U6: telestem and internal stem-loop share an axis");
+    assert.ok(at(67).y < at(65).y && at(65).y < at(53).y && at(53).y < at(34).y && at(34).y < at(24).y);
+    for (let pos = 35; pos <= 52; pos += 1) {
+      assert.ok(at(pos).x < at(34).x, `U6: bulge base ${pos} is left of the stems`);
+      assert.ok(at(pos).y > at(56).y && at(pos).y < at(32).y, `U6: bulge base ${pos} sits between the two stems`);
+    }
+    assert.ok(at(74).x > at(73).x && at(74).y > at(73).y && at(74).y < at(75).y, "U6: U74 bulges out of the 3' strand");
+    assert.ok(at(6).x < at(5).x, "U6: C6 bulges out of the 5' stem-loop");
+    for (let pos = 1; pos <= 19; pos += 1) {
+      assert.ok(at(pos).x < at(24).x, `U6: 5' stem-loop base ${pos} is left of the telestem`);
+    }
+    assert.ok(at(1).y > at(24).y && at(10).y < at(1).y, "U6: 5' stem-loop stands lower left, loop up");
+    for (let pos = 100; pos <= 106; pos += 1) {
+      assert.ok(Math.abs(at(pos).y - at(100).y) < 0.01 && at(pos).x > at(95).x, `U6: tail base ${pos} runs to the right`);
+    }
+    // Even spacing along the strand, and no two bases closer than a step.
+    const step = SNRNA_TEXT_SPACING;
+    for (let pos = 1; pos < 106; pos += 1) {
+      const gap = Math.hypot(at(pos).x - at(pos + 1).x, at(pos).y - at(pos + 1).y);
+      assert.ok(gap > step * 0.95 && gap < step * 1.25, `U6: ${pos} to ${pos + 1} is ${gap.toFixed(1)}`);
+    }
+    for (let left = 1; left <= 106; left += 1) {
+      for (let right = left + 1; right <= 106; right += 1) {
+        const gap = Math.hypot(at(left).x - at(right).x, at(left).y - at(right).y);
+        assert.ok(gap > step * 0.95, `U6: ${left} and ${right} are ${gap.toFixed(1)} apart`);
+      }
+    }
+  }
+
+  // --- U1 and U4: RNAcentral diagrams corrected against a second publication --
+  {
+    // Base positions of an RNAcentral diagram kept in docs/reference.
+    const readReference = (file) => {
+      const svg = fs.readFileSync(path.join(root, "docs/reference", file), "utf8");
+      const points = [];
+      const pattern = /<g><title>(\d+) \([^<]*\)<\/title><text x="([-\d.e]+)" y="([-\d.e]+)"[^>]*>\s*([ACGU])\s*<\/text>/g;
+      for (let match = pattern.exec(svg); match; match = pattern.exec(svg)) {
+        points[Number(match[1]) - 1] = { x: Number(match[2]), y: Number(match[3]), base: match[4] };
+      }
+      return points;
+    };
+    const pairsOf = (structure) => {
+      const open = [];
+      const pairs = [];
+      structure.split("").forEach((symbol, index) => {
+        if (symbol === "(") open.push(index + 1);
+        if (symbol === ")") pairs.push(`${open.pop()}-${index + 1}`);
+      });
+      return pairs;
+    };
+    const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    // In the drawings of R2DT a backbone step is 30.24 and a pair 48.96 units.
+    const STEP = 30.24;
+    const PAIR = 48.96;
+    const checkSpacing = (diagram) => {
+      const at = (pos) => diagram.coordinates[pos - 1];
+      const { from, to } = diagram.revision.moved;
+      pairsOf(diagram.structure).forEach((pair) => {
+        const [left, right] = pair.split("-").map(Number);
+        const width = distance(at(left), at(right));
+        assert.ok(width > PAIR * 0.95 && width < PAIR * 1.05, `${diagram.label}: pair ${pair} is ${width.toFixed(1)} wide`);
+      });
+      for (let pos = Math.max(from - 1, 1); pos <= Math.min(to, diagram.sequence.length - 1); pos += 1) {
+        const gap = distance(at(pos), at(pos + 1));
+        assert.ok(gap > STEP * 0.7 && gap < STEP * 1.15, `${diagram.label}: ${pos} to ${pos + 1} is ${gap.toFixed(1)}`);
+      }
+      for (let moved = from; moved <= to; moved += 1) {
+        for (let other = 1; other <= diagram.sequence.length; other += 1) {
+          if (other !== moved) {
+            const gap = distance(at(moved), at(other));
+            assert.ok(gap > STEP * 0.7, `${diagram.label}: ${moved} and ${other} are ${gap.toFixed(1)} apart`);
+          }
+        }
+      }
+    };
+
+    // U1: pairs of Kondo et al. 2015, Fig. 1-figure supplement 2A.
+    const u1 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u1");
+    assert.equal(u1.revision.doi, "10.7554/eLife.04986");
+    const figureU1 = {
+      "helix H": "12-122 13-121 14-120 15-119",
+      "stem-loop 1": "17-47 18-46 19-45 20-44 21-43 23-42 24-41 25-40 26-39 27-38",
+      "stem-loop 2": "48-91 49-90 50-89 51-88 52-87 56-83 57-82 58-81 60-79 61-78 62-77 63-76 64-75",
+      "stem-loop 3": "92-117 93-116 94-115 95-113 96-112 97-111 98-110 99-109 100-108",
+      "stem-loop 4": "138-163 139-162 140-161 141-160 142-159 143-158 146-155 147-154 148-153",
+    };
+    assert.deepEqual(pairsOf(u1.structure).sort(), Object.values(figureU1).join(" ").split(" ").sort(), "U1: the pairs of the figure");
+    // The diagram RNAcentral draws from the Rfam consensus differs in three places.
+    const rnacentralU1 =
+      "...........((((((((((.(((((..........)))))))))))((((.(.(((.(((((..........))))).)))..))))).((((((.((.......)).))).))).))))...............((((((..(((....)))..)))))).";
+    const drawnU1 = new Set(pairsOf(u1.structure));
+    const publishedU1 = new Set(pairsOf(rnacentralU1));
+    assert.deepEqual([...drawnU1].filter((pair) => !publishedU1.has(pair)).sort(), ["48-91", "98-110"]);
+    assert.deepEqual([...publishedU1].filter((pair) => !drawnU1.has(pair)).sort(), ["16-48", "54-86"]);
+    const referenceU1 = readReference("rnacentral-URS000032B6B6-human-U1.svg");
+    assert.equal(referenceU1.map((point) => point.base).join(""), u1.sequence, "U1: reference diagram has the same sequence");
+    assert.deepEqual(u1.revision.moved, { from: 17, to: 110 });
+    const referenceAt = (pos) => [referenceU1[pos - 1].x, referenceU1[pos - 1].y];
+    const drawnAt = (pos) => u1.coordinates[pos - 1];
+    // Everything but stem-loops 1 and 2 and the top of stem-loop 3 is where RNAcentral draws it.
+    for (let pos = 1; pos <= 164; pos += 1) {
+      if (pos < 17 || (pos > 90 && pos < 98) || pos > 110) {
+        assert.ok(distance(drawnAt(pos), referenceAt(pos)) < 0.02, `U1: position ${pos} is where RNAcentral draws it`);
+      }
+    }
+    // Stem-loop 1 and stem-loop 2 keep the published drawing: each is turned as one piece,
+    // so every distance inside it is the published one.
+    const keepsShape = (name, from, to) => {
+      for (let a = from; a <= to; a += 1) {
+        for (let b = a + 1; b <= to; b += 1) {
+          const off = Math.abs(distance(drawnAt(a), drawnAt(b)) - distance(referenceAt(a), referenceAt(b)));
+          assert.ok(off < 0.03, `U1: ${name} keeps its shape (${a}, ${b})`);
+        }
+      }
+    };
+    keepsShape("stem-loop 1", 17, 47);
+    keepsShape("stem-loop 2", 49, 90);
+    // The four-way junction is the round loop of the published drawing, with the same ten places.
+    const publishedLoop = [15, 16, 48, 49, 90, 91, 92, 117, 118, 119];
+    const drawnLoop = [15, 16, 17, 47, 48, 91, 92, 117, 118, 119];
+    const centre = [0, 1].map((axis) => publishedLoop.reduce((sum, pos) => sum + referenceAt(pos)[axis], 0) / publishedLoop.length);
+    const radius = publishedLoop.reduce((sum, pos) => sum + distance(referenceAt(pos), centre), 0) / publishedLoop.length;
+    drawnLoop.forEach((pos) => {
+      const off = Math.abs(distance(drawnAt(pos), centre) - radius);
+      assert.ok(off < STEP * 0.15, `U1: junction base ${pos} is on the published loop (${off.toFixed(1)} off)`);
+    });
+    assert.ok(distance(drawnAt(47), referenceAt(49)) < 1, "U1: C47 takes the place A49 has in the published loop");
+    drawnLoop.forEach((pos, index) => {
+      const next = drawnLoop[(index + 1) % drawnLoop.length];
+      const paired = drawnU1.has(`${Math.min(pos, next)}-${Math.max(pos, next)}`);
+      const gap = distance(drawnAt(pos), drawnAt(next));
+      const expected = paired ? PAIR : STEP;
+      assert.ok(Math.abs(gap - expected) < expected * 0.1, `U1: ${pos} to ${next} around the junction is ${gap.toFixed(1)}`);
+    });
+    checkSpacing(u1);
+
+    // U4: the RNAcentral diagram and the 3' stem-loop of Wersig & Bindereif 1990, Fig. 1.
+    const u4 = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u4");
+    assert.equal(u4.revision.doi, "10.1093/nar/18.21.6223");
+    const rnacentralU4 =
+      "...................(((((.(((.....((.....))..))))))))................................((((((.(((((........))))).))).)))...........................";
+    const terminal = ["127-144", "128-143", "129-142", "130-141", "131-140", "132-139", "133-138"];
+    assert.deepEqual(pairsOf(u4.structure).sort(), [...pairsOf(rnacentralU4), ...terminal].sort(), "U4: the published pairs and the 3' stem-loop");
+    // The four inner pairs are also in the Rfam RF00015 seed consensus for this sequence.
+    const layoutU4 = buildSnrnaLayout(u4, u4.sequence.split(""));
+    terminal.forEach((pair) => {
+      const [from, to] = pair.split("-").map(Number);
+      const stem = layoutU4.stems.find((item) => item.from === from && item.to === to);
+      assert.equal(stem.pairStatus, "normal", `U4: ${pair} is a Watson-Crick pair`);
+    });
+    const referenceU4 = readReference("rnacentral-URS00003F07BD-human-U4.svg");
+    assert.equal(referenceU4.map((point) => point.base).join(""), u4.sequence, "U4: reference diagram has the same sequence");
+    assert.deepEqual(u4.revision.moved, { from: 127, to: 144 });
+    for (let pos = 1; pos <= 126; pos += 1) {
+      const off = distance(u4.coordinates[pos - 1], [referenceU4[pos - 1].x, referenceU4[pos - 1].y]);
+      assert.ok(off < 0.02, `U4: position ${pos} is where RNAcentral draws it`);
+    }
+    const at4 = (pos) => u4.coordinates[pos - 1];
+    for (let row = 0; row < 7; row += 1) {
+      assert.ok(Math.abs(at4(127 + row)[1] - at4(144 - row)[1]) < 0.01, `U4: pair ${127 + row}-${144 - row} is level`);
+      assert.ok(Math.abs(at4(127 + row)[0] - at4(127)[0]) < 0.01 && Math.abs(at4(144 - row)[0] - at4(144)[0]) < 0.01, "U4: the 3' stem stands upright");
+    }
+    // It stands on the strand like the stem-loop before it, loop up.
+    assert.ok(Math.abs(at4(127)[1] - at4(117)[1]) < 0.01 && at4(127)[0] > at4(126)[0]);
+    [134, 135, 136, 137].forEach((pos) => assert.ok(at4(pos)[1] < at4(133)[1], `U4: loop base ${pos} is above the stem`));
+    checkSpacing(u4);
+  }
+
   assert.equal(findReferencePreset(human5S.split("")), "rrna_5s_secondary_structure");
   assert.equal(findReferencePreset(RRNA_5_8S_REFERENCE_SEQUENCE.split("")), "rrna_5_8s_secondary_structure");
   assert.equal(findReferencePreset(createDefaultProject().sequence), undefined, "a tRNA is not mistaken for a preset reference");
@@ -1772,11 +1982,13 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(start.settings.canvasHeight, DEFAULT_CANVAS.height);
   const u2 = getTemplateById("snrna_u2", BUILTIN_TEMPLATES);
   const u2Sequence = SNRNA_DIAGRAMS.find((diagram) => diagram.id === "snrna_u2").sequence.split("");
-  const wide = remapProjectToTemplate({ ...start, sequence: u2Sequence }, u2);
+  // A new figure starts in the Bubble style; the plain-letter size is the smaller one.
+  const startLetter = { ...start, settings: { ...start.settings, theme: "letter" } };
+  const wide = remapProjectToTemplate({ ...startLetter, sequence: u2Sequence }, u2);
   assert.ok(wide.settings.canvasWidth > DEFAULT_CANVAS.width, "a wide figure widens the canvas");
   // Going back to a small figure gives back the default canvas: no leftover size.
   const trna = getTemplateById("trna_classic", BUILTIN_TEMPLATES);
-  const back = remapProjectToTemplate({ ...wide, sequence: start.sequence }, trna);
+  const back = remapProjectToTemplate({ ...wide, sequence: start.sequence, settings: { ...wide.settings, theme: "bubble" } }, trna);
   assert.equal(back.settings.canvasWidth, DEFAULT_CANVAS.width, "the canvas does not stay enlarged");
   assert.equal(back.settings.canvasHeight, DEFAULT_CANVAS.height);
   assert.deepEqual(
@@ -1786,7 +1998,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   );
   // Bubble and text sizes of one preset each get their own canvas, both ways.
   const wideBubble = remapProjectToTemplate({ ...wide, settings: { ...wide.settings, theme: "bubble" } }, u2);
-  const wideAgain = remapProjectToTemplate({ ...wideBubble, settings: { ...wideBubble.settings, theme: "publication" } }, u2);
+  const wideAgain = remapProjectToTemplate({ ...wideBubble, settings: { ...wideBubble.settings, theme: "letter" } }, u2);
   assert.ok(wideBubble.settings.canvasWidth > wide.settings.canvasWidth);
   assert.equal(wideAgain.settings.canvasWidth, wide.settings.canvasWidth, "leaving Bubble restores the text canvas");
   assert.deepEqual(wideAgain.nucleotides.map((node) => [node.x, node.y]), wide.nucleotides.map((node) => [node.x, node.y]));
@@ -1825,18 +2037,75 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.ok(Math.abs(zoomOut(zoomIn(1)) - 1) < 1e-9, "zoom in then out returns to the same zoom");
 }
 
-// --- Figure styles: Publication (plain letters) and Bubble ------------------
+// --- PDF and AI export: a vector page with the text kept as text -------------
+{
+  const { svgMarkupToPdf, parseColor } = require(path.join(outDir, "exportPdf.js"));
+  const latin1 = (bytes) => Buffer.from(bytes).toString("latin1");
+  for (const file of fs.readdirSync(path.join(root, "docs")).filter((name) => name.endsWith(".svg"))) {
+    const markup = fs.readFileSync(path.join(root, "docs", file), "utf8");
+    const result = svgMarkupToPdf(markup, { title: file });
+    const pdf = latin1(result.bytes);
+    assert.ok(pdf.startsWith("%PDF-1.4\n"), `${file}: a PDF file`);
+    assert.deepEqual(result.skipped, {}, `${file}: every element of the figure is drawn`);
+    assert.deepEqual(result.unsupportedCharacters, [], `${file}: every character has a glyph`);
+    // The page is the figure, one SVG unit to one point.
+    const [, , width, height] = /viewBox="([^"]+)"/.exec(markup)[1].split(/\s+/).map(Number);
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
+    assert.ok(Math.abs(Number(box[1]) - width) < 0.01 && Math.abs(Number(box[2]) - height) < 0.01, `${file}: page size`);
+    // The cross-reference table points at every object, and the stream is as long as it says.
+    const startxref = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(pdf)[1]);
+    assert.ok(pdf.slice(startxref).startsWith("xref\n"), `${file}: startxref`);
+    const offsets = [...pdf.slice(startxref).matchAll(/(\d{10}) 00000 n /g)].map((match) => Number(match[1]));
+    offsets.forEach((offset, index) => {
+      assert.ok(pdf.slice(offset).startsWith(`${index + 1} 0 obj\n`), `${file}: object ${index + 1} is at its offset`);
+    });
+    const stream = /\/Length (\d+) >>\nstream\n([\s\S]*?)endstream/.exec(pdf);
+    assert.equal(stream[2].length, Number(stream[1]), `${file}: stream length`);
+    // Every text element and every shape of the figure is on the page.
+    const count = (pattern, text) => (text.match(pattern) ?? []).length;
+    assert.equal(count(/^q BT /gm, stream[2]), count(/<text[\s>]/g, markup), `${file}: one text object per text element`);
+    assert.equal(
+      count(/ (?:B|f|S) Q$/gm, stream[2]),
+      count(/<(?:circle|line)[\s>]/g, markup) + count(/<rect[\s>]/g, markup) - count(/<(?:circle|rect)[^>]*fill="(?:transparent|none)"(?![^>]*stroke="(?!transparent|none))[^>]*>/g, markup),
+      `${file}: one path per visible shape`,
+    );
+    // Bases are written one by one, in the same number as the sequence shown.
+    if (file === "trna-phe-bubble.svg") {
+      assert.ok(pdf.includes("/BaseFont /ArialMT") && pdf.includes("/BaseFont /Arial-BoldMT") && pdf.includes("/BaseFont /Symbol"));
+      assert.ok(!pdf.includes("/FontFile"), "the fonts are named, not embedded, so Illustrator keeps the text editable");
+      // Pseudouridine is the Psi of the Symbol font (code 0x59), not a question mark.
+      assert.equal(count(/\/F3 [\d.]+ Tf [^\n]*?\(Y\) Tj/g, stream[2]), count(/>Ψ/g, markup), "every Ψ is written with Symbol");
+      assert.equal(count(/\(\?\) Tj/g, stream[2]), 0);
+      // Superscripts stay raised: the digit of m2G is smaller and above the baseline of the m.
+      const raised = /\/F2 ([\d.]+) Tf 1 0 0 -1 [\d.]+ ([\d.]+) Tm \(m\) Tj \/F2 ([\d.]+) Tf 1 0 0 -1 [\d.]+ ([\d.]+) Tm \(2\) Tj/.exec(stream[2]);
+      assert.ok(raised && Number(raised[3]) < Number(raised[1]) && Number(raised[4]) < Number(raised[2]), "m2G keeps its raised digit");
+    }
+  }
+  // What the converter cannot draw is reported, never dropped silently.
+  const odd = svgMarkupToPdf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><path d="M0 0L10 10"/><text x="5" y="20">中 A&amp;B</text></svg>');
+  assert.deepEqual(odd.skipped, { path: 1 });
+  assert.deepEqual(odd.unsupportedCharacters, ["中"]);
+  assert.ok(latin1(odd.bytes).includes("(? A&B) Tj"), "an unknown character is written as a question mark, entities are decoded");
+  assert.deepEqual(parseColor("#fff"), { rgb: [1, 1, 1], alpha: 1 });
+  assert.deepEqual(parseColor("rgba(255, 0, 0, 0.5)"), { rgb: [1, 0, 0], alpha: 0.5 });
+  assert.equal(parseColor("transparent"), null);
+  assert.equal(parseColor("none"), null);
+}
+
+// --- Figure styles: Bubble (the default) and Letter (plain letters) ---------
 {
   const { parseProjectFile, serializeProject } = require(path.join(outDir, "projectIO.js"));
   const base = createDefaultProject();
   const withTheme = (theme) => serializeProject({ ...base, settings: { ...base.settings, theme } });
 
-  assert.equal(base.settings.theme, "publication", "a new figure starts in the Publication style");
+  assert.equal(base.settings.theme, "bubble", "a new figure starts in the Bubble style");
   for (const [saved, opened] of [
-    ["publication", "publication"],
     ["bubble", "bubble"],
-    ["light", "publication"],
-    ["something-else", "publication"],
+    ["letter", "letter"],
+    // The plain-letter style was called Publication, and before that Light.
+    ["publication", "letter"],
+    ["light", "letter"],
+    ["something-else", "bubble"],
   ]) {
     const result = parseProjectFile(withTheme(saved));
     assert.deepEqual(result.errors, [], `a file saved as "${saved}" opens`);

@@ -6,7 +6,7 @@ I use this editor to draw reference structures and annotate modified residues. E
 
 | Human mitochondrial tRNA-Ser(AGY) | Human 5S rRNA |
 | :---: | :---: |
-| ![Mitochondrial tRNA-Ser with its short D region in the Bubble style](docs/mt-trna-ser-agy-bubble.svg) | ![Human 5S rRNA reference layout with base-pair lines in the Publication style](docs/rrna-5s-publication.svg) |
+| ![Mitochondrial tRNA-Ser with its short D region in the Bubble style](docs/mt-trna-ser-agy-bubble.svg) | ![Human 5S rRNA reference layout with base-pair lines in the Letter style](docs/rrna-5s-letter.svg) |
 
 The left example shows how the cloverleaf accommodates a missing D arm. The right example follows the published layout of 5S rRNA. Both are exports from the editor.
 
@@ -14,7 +14,7 @@ The left example shows how the cloverleaf accommodates a missing D arm. The righ
 
 1. Choose a preset and load its reference sequence or paste your own. Check the numbering and pairing against your reference.
 2. Select a residue to annotate it. For multi-character modifications, separate the residues with spaces, as in `G U U A A G A U m1G m2G C`.
-3. Use **Bubble** to inspect individual residues or **Publication** for plain letters and pairing lines. Export SVG for further editing, PNG for a quick image or figure JSON to resume later.
+3. Use **Bubble** to inspect individual residues or **Letter** for plain letters and pairing lines. Export PNG for a quick image, or SVG, PDF or AI (Adobe Illustrator) for further editing.
 
 Pairing comes from a template or the dot-bracket structure you supply. The editor does not predict folding or infer modifications from a sequence.
 
