@@ -21,7 +21,8 @@
  * other pairs of the three-dimensional structure are listed in
  * RRNA_18S_STRUCTURE_PAIRS below: the central pseudoknot and the other
  * helices that cross the nested ones, the non-canonical pairs, and the
- * contacts between distant bases.
+ * contacts between distant bases. How each is shown, and which are left
+ * out of the figure, is decided in tertiaryPairs.ts.
  *
  * Coordinates are the template's, rounded to 0.01. Nothing in this file is
  * predicted or arranged by this tool.

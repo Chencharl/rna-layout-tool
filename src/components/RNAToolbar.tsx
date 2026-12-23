@@ -278,7 +278,7 @@ export function RNAToolbar({
         </label>
 
         {project.stems.some((stem) => stem.tertiary) ? (
-          <label className="switch-row" title="Pseudoknots, non-canonical pairs and contacts between distant bases, from the three-dimensional structure">
+          <label className="switch-row" title="Pairs of the three-dimensional structure beside the helices: the pseudoknot, non-canonical pairs, and partner strands for helices between distant parts">
             <span>Tertiary pairs</span>
             <input
               type="checkbox"

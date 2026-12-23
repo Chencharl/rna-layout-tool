@@ -13,6 +13,7 @@ import {
   spreadOverlappingBubbles,
 } from "@/lib/bubbleStyle";
 import { getDisplayPosition } from "@/lib/numbering";
+import { buildPartnerStrands, medianPairWidth, pairSymbols } from "@/lib/tertiaryPairs";
 import { usesPublishedDiagram } from "@/lib/templates";
 import { clampZoom, getViewBox, zoomIn, zoomOut } from "@/lib/viewport";
 import type { RnaLabel, RnaProject, RnaStem } from "@/lib/types";
@@ -214,8 +215,11 @@ function getClearLabelPosition(
   return best;
 }
 
-/** Line colour of pairs outside the drawn secondary structure, in both styles. */
+/** Line and symbol colour of the non-Watson-Crick pair marks, in both styles. */
 const TERTIARY_PAIR_STROKE = "#64748b";
+
+/** Partner strands (Watson-Crick pairs of bases far apart in the drawing), in both styles. */
+const PARTNER_STRAND = { stroke: "#bc4c00", fill: "#fff1e5", band: "#ffe3c8" } as const;
 
 function getStemStroke(pairStatus?: string) {
   if (pairStatus === "wobble") {
@@ -495,16 +499,56 @@ export function RNACanvas({
     return (isRrnaTemplate && !nucleotide.modification ? nucleotide.positionLabel : getPositionText(nucleotide)) || undefined;
   };
   // Letter figures of published diagrams: numbers keep clear of the bases, the pair lines and each other.
-  // Lines of the pairs outside the drawn secondary structure, when they are shown.
+  // Pairs outside the drawn secondary structure, when they are shown (tertiaryPairs.ts):
+  // marks between neighbouring bases, and partner strands for Watson-Crick pairs of distant bases.
+  const showTertiaryPairs = project.settings.showStemLines && project.settings.showTertiaryPairs !== false;
   const nucleotideByPos = new Map(canvasNucleotides.map((nucleotide) => [nucleotide.pos, nucleotide]));
-  const tertiaryLines =
-    project.settings.showStemLines && project.settings.showTertiaryPairs !== false
-      ? project.stems.flatMap((stem) => {
-          const from = stem.tertiary ? nucleotideByPos.get(stem.from) : undefined;
-          const to = stem.tertiary ? nucleotideByPos.get(stem.to) : undefined;
-          return from && to && from.status !== "missing" && to.status !== "missing" ? [{ stem, from, to }] : [];
-        })
-      : [];
+  const tertiaryMarks = showTertiaryPairs
+    ? project.stems.flatMap((stem) => {
+        const from = stem.tertiary && !stem.remote ? nucleotideByPos.get(stem.from) : undefined;
+        const to = stem.tertiary && !stem.remote ? nucleotideByPos.get(stem.to) : undefined;
+        return from && to && from.status !== "missing" && to.status !== "missing" ? [{ stem, from, to }] : [];
+      })
+    : [];
+  const partnerRadius = isBubble ? bubbleRadius * 0.7 : 7;
+  const partnerStrands = useMemo(() => {
+    if (!showTertiaryPairs || !project.stems.some((stem) => stem.remote)) {
+      return [];
+    }
+    const drawn = canvasNucleotides.filter((nucleotide) => nucleotide.status !== "missing");
+    const byPos = new Map(drawn.map((nucleotide) => [nucleotide.pos, nucleotide]));
+    const pointOf = (pos: number) => byPos.get(pos);
+    const pairWidth = medianPairWidth(project.stems, pointOf) || (isBubble ? 72 : 54);
+    return buildPartnerStrands(project.stems, pointOf, drawn, {
+      offset: pairWidth * 0.66,
+      partnerRadius,
+      baseRadius: isBubble ? bubbleRadius : 9,
+    });
+    // canvasNucleotides is derived from project.nucleotides and bubblePositions, which are listed.
+  }, [showTertiaryPairs, project.stems, project.nucleotides, bubblePositions, isBubble, bubbleRadius, partnerRadius]);
+  // Lines and marks the position numbers keep off.
+  const tertiaryLines: Array<readonly [{ x: number; y: number }, { x: number; y: number }]> = [
+    ...tertiaryMarks.map(({ from, to }) => [from, to] as const),
+    ...partnerStrands.flatMap((strand) =>
+      strand.partners.flatMap((partner) => {
+        const beside = nucleotideByPos.get(partner.beside);
+        return beside ? [[beside, partner] as const] : [];
+      }),
+    ),
+  ];
+  const partnerLabelBoxes = partnerStrands.flatMap((strand) => [
+    ...strand.partners.map((partner) => ({
+      left: partner.x - partnerRadius - 2,
+      right: partner.x + partnerRadius + 2,
+      top: partner.y - partnerRadius - 2,
+      bottom: partner.y + partnerRadius + 2,
+    })),
+    ...strand.numbers.map((number) => {
+      const width = String(number.pos).length * 6.2;
+      const left = number.anchor === "start" ? number.x : number.anchor === "end" ? number.x - width : number.x - width / 2;
+      return { left: left - 1, right: left + width + 1, top: number.y - 7, bottom: number.y + 7 };
+    }),
+  ]);
   const numberObstacles: Array<{ x: number; y: number }> = [];
   const numberSpots = new Map<number, { x: number; y: number }>();
   if (isRrnaTemplate && !isBubble) {
@@ -527,8 +571,13 @@ export function RNACanvas({
         });
       });
     });
-    // A number keeps off the tertiary pair lines as well: points along each line, a few pixels apart.
-    tertiaryLines.forEach(({ from, to }) => {
+    // A number keeps off the tertiary pair marks and the partner strands as well:
+    // points along each line a few pixels apart, and the corners of each partner copy and number.
+    partnerLabelBoxes.forEach((box) => {
+      numberObstacles.push({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+      numberObstacles.push({ x: box.left, y: (box.top + box.bottom) / 2 }, { x: box.right, y: (box.top + box.bottom) / 2 });
+    });
+    tertiaryLines.forEach(([from, to]) => {
       const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 9));
       for (let step = 1; step < steps; step += 1) {
         numberObstacles.push({
@@ -598,8 +647,8 @@ export function RNACanvas({
           bubbleRadius,
           bubbleLabelText,
           undefined,
-          terminalLabelBoxes,
-          tertiaryLines.map(({ from, to }) => [from, to] as const),
+          [...terminalLabelBoxes, ...partnerLabelBoxes],
+          tertiaryLines,
         )
       : null;
 
@@ -805,6 +854,30 @@ export function RNACanvas({
             rx="24"
             data-canvas-background=""
           />
+          {/* A run of bases that pairs with a distant strand: a soft band under it. */}
+          {partnerStrands.map((strand) => {
+            const points = strand.run.flatMap((pos) => {
+              const nucleotide = nucleotideByPos.get(pos);
+              return nucleotide ? [nucleotide] : [];
+            });
+            const key = `partner-band-${strand.run[0]}-${strand.partners[0].pos}`;
+            const width = isBubble ? bubbleRadius * 2 + 10 : 26;
+
+            return points.length > 1 ? (
+              <polyline
+                key={key}
+                points={points.map((point) => `${point.x},${point.y}`).join(" ")}
+                fill="none"
+                stroke={PARTNER_STRAND.band}
+                strokeWidth={width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
+            ) : points.length === 1 ? (
+              <circle key={key} cx={points[0].x} cy={points[0].y} r={width / 2} fill={PARTNER_STRAND.band} pointerEvents="none" />
+            ) : null;
+          })}
           {isBubble ? (
             <g pointerEvents="none">
               {backboneSegments.map((segment) => (
@@ -821,46 +894,142 @@ export function RNACanvas({
               ))}
             </g>
           ) : null}
-          {/* Pairs outside the drawn secondary structure: thin lines under the bases.
-              Solid for a cis Watson-Crick pair, dashed when a Hoogsteen or sugar edge takes part.
-              A G-U pair carries a filled dot and a non-canonical pair an open circle, as in a helix. */}
-          {tertiaryLines.map(({ stem, from, to }) => {
-            const isWatsonCrickEdge = stem.tertiary === "cWW";
-            const marker =
-              stem.pairStatus === "wobble" ? "filled" : stem.pairStatus === "custom" ? "open" : null;
+          {/* Pairs outside the drawn helices, between neighbouring bases. A cis Watson-Crick pair is a pair
+              line like those of a helix, with a filled dot for G-U and an open circle for a non-canonical
+              pair. The other classes are a thin line with the Leontis-Westhof symbols of the two edges. */}
+          {tertiaryMarks.map(({ stem, from, to }) => {
             const removeStem = (event: React.MouseEvent<SVGElement>) => {
               event.preventDefault();
               event.stopPropagation();
               onRemoveStem(stem);
             };
+            const key = `tertiary-${stem.from}-${stem.to}`;
+            const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+            const linePointer = mode === "edit-bonds" ? "visibleStroke" : "none";
+
+            if (stem.tertiary === "cWW") {
+              const stroke = isBubble ? theme.accent : (getStemStroke(stem.pairStatus) ?? theme.accent);
+              return (
+                <g key={key}>
+                  <line
+                    {...trimLine(from, to, isBubble ? bubbleRadius + 3 : 13)}
+                    stroke={stroke}
+                    strokeWidth={isBubble ? "2.4" : "2.2"}
+                    strokeLinecap="round"
+                    pointerEvents={linePointer}
+                    onContextMenu={removeStem}
+                  />
+                  {stem.pairStatus === "custom" || (isBubble && stem.pairStatus === "wobble") ? (
+                    <circle
+                      cx={middle.x}
+                      cy={middle.y}
+                      r={stem.pairStatus === "custom" ? "3.6" : "3.4"}
+                      fill={stem.pairStatus === "custom" ? theme.background : stroke}
+                      stroke={stem.pairStatus === "custom" ? stroke : theme.background}
+                      strokeWidth={stem.pairStatus === "custom" ? "1.5" : "1"}
+                      pointerEvents="none"
+                    />
+                  ) : null}
+                </g>
+              );
+            }
 
             return (
-              <g key={`tertiary-${stem.from}-${stem.to}`}>
+              <g key={key}>
                 <line
                   {...trimLine(from, to, isBubble ? bubbleRadius + 2 : 11)}
                   stroke={TERTIARY_PAIR_STROKE}
-                  strokeWidth={isWatsonCrickEdge ? "1.8" : "1.3"}
-                  strokeDasharray={isWatsonCrickEdge ? undefined : "5 4"}
+                  strokeWidth="1.2"
                   strokeLinecap="round"
-                  opacity="0.8"
-                  pointerEvents={mode === "edit-bonds" ? "visibleStroke" : "none"}
+                  pointerEvents={linePointer}
                   onContextMenu={removeStem}
                 />
-                {marker ? (
-                  <circle
-                    cx={(from.x + to.x) / 2}
-                    cy={(from.y + to.y) / 2}
-                    r={marker === "filled" ? "3" : "3.4"}
-                    fill={marker === "filled" ? TERTIARY_PAIR_STROKE : theme.background}
-                    stroke={TERTIARY_PAIR_STROKE}
-                    strokeWidth={marker === "filled" ? "0" : "1.4"}
-                    pointerEvents={mode === "edit-bonds" ? "visible" : "none"}
-                    onContextMenu={removeStem}
-                  />
-                ) : null}
+                {pairSymbols(stem.tertiary ?? "", from, to, isBubble ? 3.6 : 3.2).map((symbol, index) =>
+                  symbol.shape === "circle" ? (
+                    <circle
+                      key={index}
+                      cx={symbol.cx}
+                      cy={symbol.cy}
+                      r={symbol.r}
+                      fill={symbol.filled ? TERTIARY_PAIR_STROKE : theme.background}
+                      stroke={TERTIARY_PAIR_STROKE}
+                      strokeWidth="1.3"
+                      pointerEvents="none"
+                    />
+                  ) : (
+                    <polygon
+                      key={index}
+                      points={symbol.points}
+                      fill={symbol.filled ? TERTIARY_PAIR_STROKE : theme.background}
+                      stroke={TERTIARY_PAIR_STROKE}
+                      strokeWidth="1.3"
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  ),
+                )}
               </g>
             );
           })}
+          {/* Partner strands: the pair lines from each base of the run to the small copy of its partner. */}
+          {partnerStrands.map((strand) => (
+            <g key={`partner-lines-${strand.run[0]}-${strand.partners[0].pos}`}>
+              {isBubble && strand.partners.length > 1 ? (
+                <polyline
+                  points={strand.partners.map((partner) => `${partner.x},${partner.y}`).join(" ")}
+                  fill="none"
+                  stroke={PARTNER_STRAND.stroke}
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                  opacity="0.7"
+                  pointerEvents="none"
+                />
+              ) : null}
+              {strand.partners.map((partner) => {
+                const beside = nucleotideByPos.get(partner.beside);
+                const stem = partner.stem;
+                if (!beside || !stem) {
+                  return null;
+                }
+                const length = Math.hypot(partner.x - beside.x, partner.y - beside.y) || 1;
+                const unit = { x: (partner.x - beside.x) / length, y: (partner.y - beside.y) / length };
+                const start = isBubble ? bubbleRadius + 2 : 11;
+                const end = length - partnerRadius - 2;
+                const removeStem = (event: React.MouseEvent<SVGElement>) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onRemoveStem(stem);
+                };
+
+                return (
+                  <g key={partner.pos}>
+                    <line
+                      x1={beside.x + unit.x * start}
+                      y1={beside.y + unit.y * start}
+                      x2={beside.x + unit.x * end}
+                      y2={beside.y + unit.y * end}
+                      stroke={PARTNER_STRAND.stroke}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      pointerEvents={mode === "edit-bonds" ? "visibleStroke" : "none"}
+                      onContextMenu={removeStem}
+                    />
+                    {stem.pairStatus === "wobble" || stem.pairStatus === "custom" ? (
+                      <circle
+                        cx={beside.x + (unit.x * (start + end)) / 2}
+                        cy={beside.y + (unit.y * (start + end)) / 2}
+                        r="2.8"
+                        fill={stem.pairStatus === "wobble" ? PARTNER_STRAND.stroke : theme.background}
+                        stroke={PARTNER_STRAND.stroke}
+                        strokeWidth={stem.pairStatus === "wobble" ? "0" : "1.3"}
+                        pointerEvents="none"
+                      />
+                    ) : null}
+                  </g>
+                );
+              })}
+            </g>
+          ))}
           {project.settings.showStemLines &&
             project.stems.map((stem) => {
               if (stem.tertiary) {
@@ -1103,6 +1272,52 @@ export function RNACanvas({
                   );
                 })()
               )}
+            </g>
+          ))}
+          {/* Partner strands: the small copies of the partner bases, with the partner position numbers. */}
+          {partnerStrands.map((strand) => (
+            <g key={`partner-bases-${strand.run[0]}-${strand.partners[0].pos}`} pointerEvents="none">
+              {strand.partners.map((partner) => (
+                <g key={partner.pos}>
+                  {isBubble ? (
+                    <circle
+                      cx={partner.x}
+                      cy={partner.y}
+                      r={partnerRadius}
+                      fill={PARTNER_STRAND.fill}
+                      stroke={PARTNER_STRAND.stroke}
+                      strokeWidth="1.2"
+                    />
+                  ) : null}
+                  <text
+                    x={partner.x}
+                    y={partner.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={isBubble ? partnerRadius * 1.15 : 11}
+                    fontWeight="700"
+                    fill={PARTNER_STRAND.stroke}
+                    fontFamily="'Helvetica Neue', 'Arial', sans-serif"
+                  >
+                    {nucleotideByPos.get(partner.pos)?.base ?? ""}
+                  </text>
+                </g>
+              ))}
+              {strand.numbers.map((number) => (
+                <text
+                  key={`number-${number.pos}`}
+                  x={number.x}
+                  y={number.y}
+                  textAnchor={number.anchor}
+                  dominantBaseline="middle"
+                  fontSize={isBubble ? 10 : 9}
+                  fontWeight="700"
+                  fill={PARTNER_STRAND.stroke}
+                  fontFamily="'Helvetica Neue', 'Arial', sans-serif"
+                >
+                  {number.pos}
+                </text>
+              ))}
             </g>
           ))}
           {isBubble && bubbleLabelLayout ? (

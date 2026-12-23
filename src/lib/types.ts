@@ -89,9 +89,15 @@ export type RnaStem = {
    * the three-dimensional structure that crosses the helices (a pseudoknot), a
    * non-canonical pair, or a contact between distant bases. The value is its
    * Leontis-Westhof class, for example "cWW" or "tHS". Such pairs are drawn as
-   * thin lines and never decide where a base is placed.
+   * marks beside the helix pairs and never decide where a base is placed.
    */
   tertiary?: string;
+  /**
+   * A tertiary pair of two bases far apart in the drawing. It is not drawn as
+   * a line across the figure: each base gets a small copy of its partner
+   * beside it (see tertiaryPairs.ts).
+   */
+  remote?: boolean;
 };
 
 export type RnaLabel = {

@@ -31,6 +31,7 @@ execFileSync(
     "src/lib/projectTitle.ts",
     "src/lib/rrna18sDiagram.ts",
     "src/lib/snrna.ts",
+    "src/lib/tertiaryPairs.ts",
     "src/lib/snrnaDiagrams.ts",
     "src/lib/viewport.ts",
     "src/lib/projectIO.ts",
@@ -2120,12 +2121,6 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const structurePairs = diagram.structurePairs;
   const tertiary = text.stems.filter((stem) => stem.tertiary);
   assert.equal(structurePairs.length, 163, "18S: 163 pairs of the 3D structure beside the template's");
-  assert.equal(text.stems.length, 470 + 163);
-  assert.deepEqual(
-    tertiary.map((stem) => [stem.from, stem.to, stem.tertiary]),
-    structurePairs.map((pair) => [...pair]),
-    "18S: every structure pair is drawn, with its class",
-  );
   // Only a cis Watson-Crick pair says whether it is Watson-Crick, G-U or non-canonical.
   assert.ok(tertiary.every((stem) => (stem.tertiary === "cWW") === (stem.pairStatus !== undefined)), "18S: only cis Watson-Crick pairs carry a pair kind");
   assert.equal(tertiary.filter((stem) => stem.pairStatus === "normal").length, 22, "18S: 22 further Watson-Crick pairs");
@@ -2184,6 +2179,138 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(bubble.recommendedCanvasHeight, withoutPairs.recommendedCanvasHeight);
   assert.deepEqual(helixStems(bubble.stems), withoutPairs.stems);
   assert.equal(helixStems(withoutPairs.stems), withoutPairs.stems, "helixStems: a list without such pairs is returned as it is");
+
+  // How the structure pairs are shown: marks between neighbours, partner strands for distant
+  // Watson-Crick pairs, nothing for a lone contact between distant bases. No line crosses the figure.
+  const {
+    NEAR_SYMBOL_MAX_REACH,
+    NEAR_SYMBOL_MIN_REACH,
+    NEAR_WATSON_CRICK_REACH,
+    SYMBOL_LINE_CLEARANCE,
+    buildPartnerStrands,
+    groupRemoteHelices,
+    medianPairWidth,
+    pairSymbols,
+    placeStructurePair,
+  } = require(path.join(outDir, "tertiaryPairs.js"));
+  const listed = new Map(structurePairs.map((pair) => [`${pair[0]}-${pair[1]}`, pair[2]]));
+  assert.ok(tertiary.every((stem) => listed.get(`${stem.from}-${stem.to}`) === stem.tertiary), "18S: every drawn structure pair is in the list, with its class");
+  assert.deepEqual(
+    bubble.stems.filter((stem) => stem.tertiary),
+    tertiary,
+    "18S: the same structure pairs are drawn in both sizes",
+  );
+  const marks = tertiary.filter((stem) => !stem.remote);
+  const remote = tertiary.filter((stem) => stem.remote);
+  assert.equal(tertiary.filter((stem) => stem.tertiary === "cWW").length, 50, "18S: every cis Watson-Crick pair is drawn");
+  assert.equal(marks.filter((stem) => stem.tertiary === "cWW").length, 35, "18S: 35 Watson-Crick-edge pairs between neighbours");
+  assert.equal(remote.length, 15, "18S: 15 Watson-Crick pairs of distant bases");
+  assert.ok(remote.every((stem) => stem.tertiary === "cWW"), "18S: only Watson-Crick pairs get a partner strand");
+  assert.equal(marks.filter((stem) => stem.tertiary !== "cWW").length, 57, "18S: 57 pairs drawn with edge symbols");
+  assert.equal(structurePairs.length - tertiary.length, 56, "18S: 56 pairs of the list are not drawn");
+  assert.equal(text.stems.length, 470 + 107);
+  [[10, 1201], [12, 1199], [13, 1198], [14, 1197]].forEach(([from, to]) => {
+    assert.ok(marks.some((stem) => stem.from === from && stem.to === to), `18S: pseudoknot pair ${from}-${to} is a pair line between neighbours`);
+  });
+  [text, bubble].forEach((layout) => {
+    const point = (pos) => layout.nucleotides[pos - 1];
+    const width = medianPairWidth(layout.stems, point);
+    assert.ok(width > 0);
+    layout.stems.filter((stem) => stem.tertiary).forEach((stem) => {
+      const reach = Math.hypot(point(stem.from).x - point(stem.to).x, point(stem.from).y - point(stem.to).y) / width;
+      if (stem.remote) {
+        assert.ok(reach > NEAR_WATSON_CRICK_REACH, `18S: pair ${stem.from}-${stem.to} is far apart`);
+      } else if (stem.tertiary === "cWW") {
+        assert.ok(reach <= NEAR_WATSON_CRICK_REACH + 1e-6, `18S: pair ${stem.from}-${stem.to} is ${reach.toFixed(2)} pair widths long`);
+      } else {
+        assert.ok(reach >= NEAR_SYMBOL_MIN_REACH - 1e-6 && reach <= NEAR_SYMBOL_MAX_REACH + 1e-6, `18S: pair ${stem.from}-${stem.to} is ${reach.toFixed(2)} pair widths long`);
+        // Nothing stands on the line that carries the symbols.
+        const a = point(stem.from);
+        const b = point(stem.to);
+        layout.nucleotides.forEach((node) => {
+          if (node.pos === stem.from || node.pos === stem.to) return;
+          const t = Math.max(0, Math.min(1, ((node.x - a.x) * (b.x - a.x) + (node.y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2)));
+          const gap = Math.hypot(node.x - (a.x + (b.x - a.x) * t), node.y - (a.y + (b.y - a.y) * t));
+          assert.ok(gap >= width * SYMBOL_LINE_CLEARANCE - 1e-6, `18S: base ${node.pos} stands on the line of pair ${stem.from}-${stem.to}`);
+        });
+      }
+    });
+  });
+  // Rules on their own.
+  const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 50, y: 0 }, { x: 5, y: 1 }, { x: 17, y: 0 }];
+  assert.equal(placeStructurePair("cWW", 1, 2, square, 10), "near");
+  assert.equal(placeStructurePair("cWW", 1, 3, square, 10), "remote");
+  assert.equal(placeStructurePair("tHS", 1, 3, square, 10), "hidden", "a lone contact between distant bases is not drawn");
+  assert.equal(placeStructurePair("tHS", 1, 2, square, 10), "hidden", "a base on the line hides the pair");
+  assert.equal(placeStructurePair("tHS", 2, 5, square, 10), "hidden", "no room for symbols");
+  assert.equal(placeStructurePair("tHS", 1, 5, [square[0], square[1], square[2], { x: 5, y: 30 }, square[4]].map((p, i) => (i === 1 ? { x: 8, y: 30 } : p)), 10), "near");
+  // The remote pairs form seven helices; the long one has seven pairs and skips 230 and 898.
+  const helicesFar = groupRemoteHelices(text.stems);
+  assert.deepEqual(helicesFar.map((group) => group.map((stem) => `${stem.from}-${stem.to}`).join(" ")), [
+    "87-500",
+    "229-899 231-897 232-896 233-895 234-894 235-893 236-892",
+    "600-622 601-621",
+    "656-1156",
+    "666-1145 667-1144",
+    "671-1161",
+    "1085-1861",
+  ]);
+  // Partner strands, in the Bubble figure as drawn (bases spread) and in the Letter figure.
+  const strandRadius = getBubbleRadius(bubble.nucleotides, helixStems(bubble.stems));
+  const strandSpread = spreadOverlappingBubbles(bubble.nucleotides, helixStems(bubble.stems), strandRadius);
+  const drawnBubble = bubble.nucleotides.map((node) => ({ ...node, ...strandSpread.get(node.pos) }));
+  [
+    ["Bubble", drawnBubble, bubble.stems, strandRadius, strandRadius * 0.7],
+    ["Letter", text.nucleotides, text.stems, 9, 7],
+  ].forEach(([style, nodes, stems, baseRadius, partnerRadius]) => {
+    const point = (pos) => nodes[pos - 1];
+    const offset = medianPairWidth(stems, point) * 0.66;
+    const strands = buildPartnerStrands(stems, point, nodes, { offset, partnerRadius, baseRadius });
+    assert.equal(strands.length, 14, `18S ${style}: two partner strands for each of the seven helices`);
+    const copies = strands.flatMap((strand) => strand.partners);
+    assert.equal(copies.length, 2 * 15 + 2, `18S ${style}: one copy for each base of a remote pair, and the two skipped bases`);
+    copies.forEach((copy, index) => {
+      const beside = point(copy.beside);
+      assert.ok(Math.abs(Math.hypot(copy.x - beside.x, copy.y - beside.y) - offset) < 1e-6, `18S ${style}: copy of ${copy.pos} is one offset from base ${copy.beside}`);
+      nodes.forEach((node) => {
+        const gap = Math.hypot(node.x - copy.x, node.y - copy.y);
+        assert.ok(gap >= baseRadius + partnerRadius, `18S ${style}: copy of ${copy.pos} beside ${copy.beside} overlaps base ${node.pos} (${gap.toFixed(1)})`);
+      });
+      copies.slice(index + 1).forEach((other) => {
+        assert.ok(Math.hypot(other.x - copy.x, other.y - copy.y) >= partnerRadius * 2, `18S ${style}: copies of ${copy.pos} and ${other.pos} overlap`);
+      });
+    });
+    const long = strands.find((strand) => strand.run[0] === 229);
+    assert.deepEqual(long.run, [229, 230, 231, 232, 233, 234, 235, 236]);
+    assert.deepEqual(long.partners.map((copy) => copy.pos), [899, 898, 897, 896, 895, 894, 893, 892]);
+    assert.deepEqual(long.partners.map((copy) => Boolean(copy.stem)), [true, false, true, true, true, true, true, true], "the skipped base has a copy and no pair line");
+    assert.deepEqual(long.numbers.map((number) => number.pos), [899, 892], "partner numbers at both ends");
+    const back = strands.find((strand) => strand.run[0] === 892);
+    assert.deepEqual(back.partners.map((copy) => copy.pos), [236, 235, 234, 233, 232, 231, 230, 229]);
+    const single = strands.find((strand) => strand.run[0] === 87);
+    assert.deepEqual([single.run, single.partners.map((copy) => copy.pos), single.numbers.map((number) => number.pos)], [[87], [500], [500]]);
+    // Each number stands clear of the bases and of the copies.
+    strands.forEach((strand) => strand.numbers.forEach((number) => {
+      const half = String(number.pos).length * 3.1;
+      const centre = number.anchor === "start" ? number.x + half : number.anchor === "end" ? number.x - half : number.x;
+      nodes.forEach((node) => assert.ok(Math.hypot(node.x - centre, node.y - number.y) >= baseRadius + 5, `18S ${style}: partner number ${number.pos} is on base ${node.pos}`));
+    }));
+    assert.deepEqual(buildPartnerStrands(helixStems(stems), point, nodes, { offset, partnerRadius, baseRadius }), [], "no remote pairs, no partner strands");
+  });
+  // Leontis-Westhof symbols: circle for the Watson-Crick edge, square for Hoogsteen, triangle for sugar;
+  // filled for cis; one symbol when both edges are the same, else one on each base's side.
+  const left = { x: 0, y: 0 };
+  const right = { x: 60, y: 0 };
+  const corners = (symbol) => symbol.points.split(" ").map((corner) => corner.split(",").map(Number));
+  assert.deepEqual(pairSymbols("cWW", left, right, 4), [{ shape: "circle", cx: 30, cy: 0, r: 4, filled: true }]);
+  assert.deepEqual(pairSymbols("tWW", left, right, 4).map((symbol) => symbol.filled), [false]);
+  const sheared = pairSymbols("tHS", left, right, 4);
+  assert.deepEqual(sheared.map((symbol) => [symbol.shape, symbol.filled, corners(symbol).length]), [["polygon", false, 4], ["polygon", false, 3]]);
+  assert.ok(Math.max(...corners(sheared[0]).map((corner) => corner[0])) < 30 && Math.min(...corners(sheared[1]).map((corner) => corner[0])) > 30, "the Hoogsteen square is on the first base's side, the sugar triangle on the second's");
+  assert.deepEqual(pairSymbols("cSS", left, right, 4).map((symbol) => [symbol.shape, symbol.filled, corners(symbol).length]), [["polygon", true, 3]]);
+  assert.deepEqual(pairSymbols("tWH", left, right, 4).map((symbol) => symbol.shape), ["circle", "polygon"]);
+  const tilted = pairSymbols("tHH", left, { x: 0, y: 60 }, 4);
+  assert.ok(corners(tilted[0]).every(([x, y]) => Math.abs(x) <= 4 && Math.abs(y - 30) <= 4), "a symbol turns with its pair");
   assert.match(diagram.structure, /^[.()]+$/, "18S: only nested pairs");
   assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
   assert.equal(text.nucleotides.filter((node) => node.positionLabel).length, 188, "18S: ticks at 1, every tenth and the last position");
@@ -2327,7 +2454,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.equal(count(/^q BT /gm, stream[2]), count(/<text[\s>]/g, markup), `${file}: one text object per text element`);
     assert.equal(
       count(/ (?:B|f|S) Q$/gm, stream[2]),
-      count(/<(?:circle|line)[\s>]/g, markup) + count(/<rect[\s>]/g, markup) - count(/<(?:circle|rect)[^>]*fill="(?:transparent|none)"(?![^>]*stroke="(?!transparent|none))[^>]*>/g, markup),
+      count(/<(?:circle|line|polyline|polygon)[\s>]/g, markup) + count(/<rect[\s>]/g, markup) - count(/<(?:circle|rect)[^>]*fill="(?:transparent|none)"(?![^>]*stroke="(?!transparent|none))[^>]*>/g, markup),
       `${file}: one path per visible shape`,
     );
     // Bases are written one by one, in the same number as the sequence shown.
