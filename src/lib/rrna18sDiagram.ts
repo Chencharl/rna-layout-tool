@@ -17,10 +17,12 @@
  * NR_003286.4; 140: C in the template, U in NR_003286.4), so every position
  * of the reference has its own place in the drawing.
  *
- * What the drawing does not show: the template holds the 470 nested Watson-
- * Crick and G-U pairs only. Pairs that cross other pairs (the central
- * pseudoknot, for one) and non-canonical pairs of the three-dimensional
- * structure are not in it and are not drawn.
+ * The template holds the 470 nested Watson-Crick and G-U pairs only. The
+ * other pairs of the three-dimensional structure are listed in
+ * RRNA_18S_STRUCTURE_PAIRS below: the central pseudoknot and the other
+ * helices that cross the nested ones, the non-canonical pairs, and the
+ * contacts between distant bases. How each is shown, and which are left
+ * out of the figure, is decided in tertiaryPairs.ts.
  *
  * Coordinates are the template's, rounded to 0.01. Nothing in this file is
  * predicted or arranged by this tool.
@@ -392,6 +394,61 @@ const RRNA_18S_COORDINATES: ReadonlyArray<readonly [number, number]> = [
   [340.7, 430.07], [340.71, 434.09], [340.72, 438.12],
 ];
 
+/**
+ * Pairs of the three-dimensional structure that the template does not hold:
+ * 163 pairs, each as position, position, Leontis-Westhof class (c or t for
+ * cis or trans, then the pairing edge of each base: W Watson-Crick, H
+ * Hoogsteen, S sugar).
+ *
+ * Source: the base-pair table of RiboVision for the human small subunit
+ * (github.com/RiboZones/RiboVision, Tables/interactions/FR3D/
+ * HS_SSU_BasePairs.csv, commit 7db0ae3; Bernier et al. 2014, Faraday Discuss
+ * 169:195-207, https://doi.org/10.1039/c3fd00126a). The table is the FR3D
+ * annotation of the 18S rRNA in the human ribosome structure PDB 4V6X (Anger
+ * et al. 2013, Nature 497:80-85, https://doi.org/10.1038/nature12104), and it
+ * is what the RiboVision gallery map "H. sapiens SSU, base pairs" draws as
+ * lines. Taken from it: every pair FR3D classes as a pair (the "near" pairs,
+ * whose class starts with n, are left out) that is not one of the 470
+ * template pairs. The table counts positions from 0; here they count from 1.
+ *
+ * 50 are cis Watson-Crick pairs: 18 cross the nested helices (the central
+ * pseudoknot 12-1199, 13-1198, 14-1197 with G10-U1201; a long-range helix,
+ * 229-236 with 892-899, where expansion segments 3 and 6 meet; seven more), 25
+ * are non-canonical pairs inside helices (U-U, G-A, A-C and others) and 7
+ * are further Watson-Crick or G-U pairs. The other 113 use the Hoogsteen or
+ * sugar edge of at least one base.
+ */
+export const RRNA_18S_STRUCTURE_PAIRS: ReadonlyArray<readonly [number, number, string]> = [
+  [8, 1196, "cWH"], [10, 1201, "cWW"], [12, 1199, "cWW"], [13, 1198, "cWW"], [14, 1197, "cWW"], [16, 1195, "tSH"],
+  [31, 516, "tWH"], [39, 515, "tHS"], [44, 481, "cWS"], [44, 485, "tHH"], [45, 480, "tSS"], [50, 477, "tHS"],
+  [50, 488, "tWW"], [63, 170, "cSS"], [84, 150, "cSS"], [85, 149, "cSS"], [87, 500, "cWW"], [92, 444, "tHS"],
+  [95, 435, "cWW"], [96, 473, "cSS"], [102, 406, "tHW"], [109, 352, "cWW"], [115, 381, "cSS"], [119, 345, "cWW"],
+  [120, 344, "cWW"], [147, 171, "tWH"], [148, 170, "tWH"], [149, 169, "tHW"], [150, 168, "tHW"], [153, 165, "cWH"],
+  [158, 467, "tWS"], [176, 313, "tWH"], [190, 209, "tSH"], [191, 208, "tHS"], [229, 899, "cWW"], [231, 897, "cWW"],
+  [232, 890, "cHW"], [232, 896, "cWW"], [233, 895, "cWW"], [234, 894, "cWW"], [235, 893, "cWW"], [236, 892, "cWW"],
+  [323, 328, "cWW"], [360, 401, "tWH"], [412, 812, "tSW"], [434, 473, "tSS"], [442, 449, "tWH"], [443, 447, "tWH"],
+  [455, 1735, "cSS"], [458, 471, "cWW"], [476, 488, "cSS"], [492, 508, "tWH"], [520, 825, "cSS"], [524, 594, "cWH"],
+  [526, 559, "cWW"], [562, 587, "tWH"], [564, 586, "tHS"], [567, 583, "tSH"], [572, 578, "tSH"], [573, 576, "tSH"],
+  [600, 622, "cWW"], [601, 621, "cWW"], [606, 636, "cHW"], [616, 625, "tHS"], [656, 1156, "cWW"], [666, 1145, "cWW"],
+  [667, 1144, "cWW"], [670, 1163, "cSS"], [671, 1161, "cWW"], [673, 997, "cSS"], [674, 1031, "cWW"], [677, 1028, "tSH"],
+  [678, 1027, "tWH"], [679, 1026, "tHS"], [746, 795, "cWW"], [799, 866, "cWW"], [808, 855, "cWW"], [817, 847, "tSH"],
+  [820, 830, "tSH"], [822, 826, "tWH"], [869, 914, "tSS"], [878, 908, "cWW"], [886, 900, "cWW"], [920, 1021, "tHW"],
+  [932, 1009, "cWW"], [934, 1008, "cWW"], [939, 1003, "cWW"], [944, 982, "cWW"], [955, 968, "tSS"], [956, 972, "tSS"],
+  [959, 964, "tSH"], [964, 1054, "cSS"], [990, 1001, "tWW"], [1034, 1081, "tHW"], [1035, 1856, "cSS"], [1046, 1072, "cWW"],
+  [1048, 1070, "tSH"], [1050, 1068, "tHS"], [1085, 1861, "cWW"], [1088, 1150, "cWH"], [1099, 1133, "cWW"], [1137, 1148, "tWW"],
+  [1143, 1198, "tSS"], [1146, 1150, "tSS"], [1169, 1190, "tSH"], [1170, 1189, "tHH"], [1171, 1172, "cSH"], [1172, 1188, "tWH"],
+  [1173, 1187, "tHS"], [1179, 1182, "tSH"], [1190, 1714, "cSS"], [1200, 1357, "tSS"], [1220, 1677, "cSS"], [1226, 1640, "tSH"],
+  [1227, 1531, "cWW"], [1228, 1634, "cSS"], [1239, 1241, "tSH"], [1241, 1516, "tSS"], [1273, 1508, "tWH"], [1276, 1321, "tHS"],
+  [1287, 1312, "tHS"], [1287, 1314, "cWW"], [1289, 1310, "cWW"], [1312, 1313, "cSH"], [1323, 1505, "cWW"], [1330, 1334, "cWH"],
+  [1332, 1499, "cWS"], [1333, 1499, "cWS"], [1335, 1495, "tSH"], [1349, 1361, "tHS"], [1361, 1380, "cSH"], [1366, 1465, "tSS"],
+  [1367, 1372, "cWW"], [1417, 1429, "cWW"], [1441, 1443, "cSH"], [1461, 1465, "tSH"], [1532, 1638, "cWW"], [1539, 1593, "cWW"],
+  [1550, 1577, "tSS"], [1560, 1575, "cWW"], [1566, 1569, "tSH"], [1576, 1582, "cSS"], [1577, 1579, "cSS"], [1605, 1634, "tSH"],
+  [1606, 1633, "tSH"], [1607, 1632, "tHS"], [1608, 1631, "cWW"], [1616, 1661, "cSS"], [1650, 1674, "tHS"], [1681, 1683, "cSH"],
+  [1682, 1684, "cSH"], [1696, 1699, "cSS"], [1700, 1836, "cWW"], [1704, 1831, "cSW"], [1705, 1851, "cSS"], [1718, 1815, "tSH"],
+  [1719, 1814, "tHS"], [1734, 1800, "tSH"], [1735, 1799, "tHS"], [1743, 1791, "tSH"], [1744, 1790, "tSH"], [1745, 1789, "tWS"],
+  [1751, 1782, "cWW"],
+];
+
 export const RRNA_18S_DIAGRAM: PublishedSnrnaDiagram = {
   id: RRNA_18S_TEMPLATE_ID,
   label: "18S rRNA",
@@ -406,4 +463,5 @@ export const RRNA_18S_DIAGRAM: PublishedSnrnaDiagram = {
   sequence: RRNA_18S_REFERENCE_SEQUENCE,
   structure: RRNA_18S_STRUCTURE,
   coordinates: RRNA_18S_COORDINATES,
+  structurePairs: RRNA_18S_STRUCTURE_PAIRS,
 };

@@ -7,6 +7,7 @@ import { RNACanvas } from "@/components/RNACanvas";
 import { RNAInspector } from "@/components/RNAInspector";
 import { RNAToolbar } from "@/components/RNAToolbar";
 import { filterCurrentAnnotations, getCatalogItem } from "@/lib/biology";
+import { helixStems } from "@/lib/bubbleStyle";
 import { createDefaultProject } from "@/lib/defaultProject";
 import { exportSvgMarkupToPng } from "@/lib/exportPng";
 import { createStandaloneSvgMarkup, getSvgFilename } from "@/lib/exportSvg";
@@ -293,7 +294,8 @@ export function RNAEditor() {
       | "showOnlyModifiedPositions"
       | "showSprinzlOverlay"
       | "runSprinzlValidation"
-      | "showStemLines",
+      | "showStemLines"
+      | "showTertiaryPairs",
     value: boolean,
   ) {
     const nextProject = {
@@ -487,7 +489,7 @@ export function RNAEditor() {
   }
 
   function handleAlignSelectedStem() {
-    const group = getStemAlignmentGroup(selectedPos, project.stems, project.nucleotides);
+    const group = getStemAlignmentGroup(selectedPos, helixStems(project.stems), project.nucleotides);
 
     if (!group) {
       setEditorMessage({

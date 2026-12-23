@@ -84,6 +84,20 @@ export type RnaStem = {
   to: number;
   style?: StemStyle;
   pairStatus?: RnaPairStatus;
+  /**
+   * Set on a pair that is not part of the drawn secondary structure: a pair of
+   * the three-dimensional structure that crosses the helices (a pseudoknot), a
+   * non-canonical pair, or a contact between distant bases. The value is its
+   * Leontis-Westhof class, for example "cWW" or "tHS". Such pairs are drawn as
+   * marks beside the helix pairs and never decide where a base is placed.
+   */
+  tertiary?: string;
+  /**
+   * A tertiary pair of two bases far apart in the drawing. It is not drawn as
+   * a line across the figure: each base gets a small copy of its partner
+   * beside it (see tertiaryPairs.ts).
+   */
+  remote?: boolean;
 };
 
 export type RnaLabel = {
@@ -125,6 +139,8 @@ export type RnaSettings = {
   showSprinzlOverlay: boolean;
   runSprinzlValidation: boolean;
   showStemLines: boolean;
+  /** Pairs marked `tertiary` (see RnaStem); only the 18S preset has them. */
+  showTertiaryPairs: boolean;
   canvasWidth: number;
   canvasHeight: number;
   nucleotideFontSize: number;

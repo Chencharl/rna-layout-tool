@@ -97,6 +97,7 @@ export function parseProjectFile(text: string): {
       ...project.settings,
       theme: normalizeProjectTheme(project.settings.theme),
       showOnlyModifiedPositions: project.settings.showOnlyModifiedPositions ?? false,
+      showTertiaryPairs: project.settings.showTertiaryPairs ?? true,
       showSprinzlOverlay: project.settings.showSprinzlOverlay ?? false,
       runSprinzlValidation: project.settings.runSprinzlValidation ?? false,
     };

@@ -14,6 +14,7 @@ import { DIAGRAM_TEXT_SPACING, placeOnCanvas, scaleDiagram } from "./publishedDi
 import { RRNA_18S_DIAGRAM } from "./rrna18sDiagram";
 import { classifyRegions, getPairStatus, parseReferencePairs } from "./rrna5s";
 import { SNRNA_DIAGRAMS, type PublishedSnrnaDiagram } from "./snrnaDiagrams";
+import { medianPairWidth, placeStructurePair } from "./tertiaryPairs";
 import type { RnaNucleotide, RnaStem } from "./types";
 
 /**
@@ -97,6 +98,30 @@ export function buildSnrnaLayout(
       pairStatus: getPairStatus(nucleotides[index].base, nucleotides[mate].base),
     });
   });
+
+  // Pairs of the three-dimensional structure outside the nested structure. They never place a base.
+  // Where the two bases are in the published drawing decides how a pair is shown (tertiaryPairs.ts):
+  // a mark between neighbours, a partner strand for a distant Watson-Crick pair, or not at all.
+  if (diagram.structurePairs?.length) {
+    const published = diagram.coordinates.map(([x, y]) => ({ x, y }));
+    const pairWidth = medianPairWidth(stems, (pos) => published[pos - 1]);
+    diagram.structurePairs.forEach(([from, to, pairClass]) => {
+      const placement = placeStructurePair(pairClass, from, to, published, pairWidth);
+      const first = nucleotides[from - 1];
+      const second = nucleotides[to - 1];
+      if (placement === "hidden" || !first || !second) {
+        return;
+      }
+      stems.push({
+        from,
+        to,
+        tertiary: pairClass,
+        // A cis Watson-Crick pair also says what kind it is: Watson-Crick, G-U, or non-canonical.
+        ...(pairClass === "cWW" ? { pairStatus: getPairStatus(first.base, second.base) } : {}),
+        ...(placement === "remote" ? { remote: true } : {}),
+      });
+    });
+  }
 
   return {
     nucleotides,
