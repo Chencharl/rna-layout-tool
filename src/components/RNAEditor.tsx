@@ -292,32 +292,10 @@ export function RNAEditor() {
     key:
       | "showPositionNumbers"
       | "showOnlyModifiedPositions"
-      | "showSprinzlOverlay"
-      | "runSprinzlValidation"
       | "showStemLines"
       | "showTertiaryPairs",
     value: boolean,
   ) {
-    const nextProject = {
-      ...project,
-      settings: {
-        ...project.settings,
-        [key]: value,
-      },
-    };
-    const shouldRebuildSprinzlTemplate =
-      (key === "runSprinzlValidation" || key === "showSprinzlOverlay") &&
-      (project.renderMode === "sprinzl_template" || project.renderMode === "sprinzl_validation");
-
-    if (shouldRebuildSprinzlTemplate) {
-      const template = getTemplateById(project.templateId, templates);
-
-      if (template) {
-        replaceProject(remapProjectToTemplate(nextProject, template));
-        return;
-      }
-    }
-
     dispatch({ type: "update_setting", key, value });
   }
 
@@ -809,6 +787,7 @@ export function RNAEditor() {
               labelsAtPosition={labelsAtPosition}
               selectedLabelId={selectedLabel?.id ?? null}
               totalPositions={project.nucleotides.length}
+              canAlignStem={project.templateId === "trna_classic"}
               onSelectPos={setSelectedPos}
               onSelectLabel={setSelectedLabelId}
               onOpenDictionary={() => setSidePanel("dictionary")}
@@ -840,10 +819,6 @@ export function RNAEditor() {
                   return;
                 }
 
-                if (kind === "modification") {
-                  dispatch({ type: "update_nucleotide", pos: selectedPos, key: "base", value: text });
-                  return;
-                }
 
                 createCanvasLabel(selectedPos, kind, text, color);
               }}

@@ -552,6 +552,11 @@ input[type="range"] {
 
 .notice .button {
   justify-self: start;
+  /* A long preset name wraps instead of widening the side panel. */
+  max-width: 100%;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: left;
   color: var(--text);
 }
 

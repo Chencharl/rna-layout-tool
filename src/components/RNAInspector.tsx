@@ -3,13 +3,15 @@ import { useMemo, useState } from "react";
 import { MODIFICATION_DICTIONARY, findDictionaryEntry } from "@/lib/modificationDictionary";
 import type { RnaLabel, RnaNucleotide } from "@/lib/types";
 
-type MarkKind = "modification" | "adduct" | "note";
+type MarkKind = "adduct" | "note";
 
 type RNAInspectorProps = {
   nucleotide?: RnaNucleotide;
   labelsAtPosition: RnaLabel[];
   selectedLabelId: string | null;
   totalPositions: number;
+  /** Stems can be straightened on the tRNA cloverleaf only. */
+  canAlignStem: boolean;
   onSelectPos: (pos: number) => void;
   onSelectLabel: (id: string | null) => void;
   onBaseChange: (value: string) => void;
@@ -25,16 +27,67 @@ type RNAInspectorProps = {
 };
 
 const MARK_KINDS: Array<{ kind: MarkKind; label: string; placeholder: string; color: string }> = [
-  { kind: "modification", label: "Residue", placeholder: "Code or symbol, e.g. D or m1A", color: "#b91c1c" },
   { kind: "adduct", label: "Adduct", placeholder: "Adduct label", color: "#9a3412" },
   { kind: "note", label: "Note", placeholder: "Free-text note", color: "#475569" },
 ];
+
+/**
+ * A position typed as a number. It is applied on Enter or when the field is left,
+ * so a large figure is not redrawn for every digit.
+ */
+function PositionField({
+  label,
+  value,
+  totalPositions,
+  onSelectPos,
+}: {
+  label: string;
+  value?: number;
+  totalPositions: number;
+  onSelectPos: (pos: number) => void;
+}) {
+  const [draft, setDraft] = useState(value === undefined ? "" : String(value));
+
+  function commit() {
+    const pos = Math.round(Number(draft));
+
+    if (draft.trim() && Number.isFinite(pos) && pos >= 1 && pos <= totalPositions) {
+      if (pos !== value) {
+        onSelectPos(pos);
+      }
+      return;
+    }
+    setDraft(value === undefined ? "" : String(value));
+  }
+
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={totalPositions}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+        }}
+      />
+    </label>
+  );
+}
 
 export function RNAInspector({
   nucleotide,
   labelsAtPosition,
   selectedLabelId,
   totalPositions,
+  canAlignStem,
   onSelectPos,
   onSelectLabel,
   onBaseChange,
@@ -48,7 +101,7 @@ export function RNAInspector({
   onDeletePoint,
   onOpenDictionary,
 }: RNAInspectorProps) {
-  const [markKind, setMarkKind] = useState<MarkKind>("modification");
+  const [markKind, setMarkKind] = useState<MarkKind>("adduct");
   const [markDraft, setMarkDraft] = useState("");
 
   const activeLabel = useMemo(
@@ -78,19 +131,11 @@ export function RNAInspector({
               Click a base on the canvas to edit its residue, label, and coordinates.
             </p>
             {totalPositions > 0 ? (
-              <label className="field">
-                <span>Or jump to a position</span>
-                <select value="" onChange={(event) => onSelectPos(Number(event.target.value))}>
-                  <option value="" disabled>
-                    Choose…
-                  </option>
-                  {Array.from({ length: totalPositions }, (_, index) => index + 1).map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PositionField
+                label={`Or go to a position (1–${totalPositions})`}
+                totalPositions={totalPositions}
+                onSelectPos={onSelectPos}
+              />
             ) : null}
             <button type="button" className="button" onClick={onInsertAfter}>
               Add a base at the 3′ end
@@ -115,19 +160,13 @@ export function RNAInspector({
         </div>
 
         <div className="field-grid">
-          <label className="field">
-            <span>Index</span>
-            <select
-              value={nucleotide.pos}
-              onChange={(event) => onSelectPos(Number(event.target.value))}
-            >
-              {Array.from({ length: totalPositions }, (_, index) => index + 1).map((pos) => (
-                <option key={pos} value={pos}>
-                  {pos}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PositionField
+            key={nucleotide.pos}
+            label="Go to position"
+            value={nucleotide.pos}
+            totalPositions={totalPositions}
+            onSelectPos={onSelectPos}
+          />
 
           <label className="field">
             <span>Shown label</span>
@@ -223,7 +262,6 @@ export function RNAInspector({
           <input
             value={markDraft}
             placeholder={activeKind.placeholder}
-            list={markKind === "modification" ? "dictionary-tokens" : undefined}
             aria-label={`${activeKind.label} to add`}
             onChange={(event) => setMarkDraft(event.target.value)}
           />
@@ -232,9 +270,7 @@ export function RNAInspector({
           </button>
         </form>
         <p className="hint">
-          {markKind === "modification"
-            ? "Replaces the residue at this position."
-            : "Adds a label next to this position; drag it in Move labels mode."}
+          Adds a label next to this position; drag it in Move labels mode.
         </p>
 
         {labelsAtPosition.length > 0 ? (
@@ -306,9 +342,11 @@ export function RNAInspector({
           <h2>Edit points</h2>
         </div>
         <div className="button-stack">
-          <button type="button" className="button" onClick={onAlignSelectedStem}>
-            Straighten this stem
-          </button>
+          {canAlignStem ? (
+            <button type="button" className="button" onClick={onAlignSelectedStem}>
+              Straighten this stem
+            </button>
+          ) : null}
           <button type="button" className="button" onClick={onInsertAfter}>
             Insert a base after this one
           </button>
