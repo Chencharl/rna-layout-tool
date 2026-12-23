@@ -8,7 +8,7 @@
 - Draws the 22 human mitochondrial tRNAs in the same cloverleaf, each base at its published position number, so their short loops, short stems and the missing D arm of mt-tRNA-Ser(AGY) are drawn as they are.
 - Draws human 5S, 5.8S, 18S and 28S rRNA on the base positions of their published secondary-structure diagrams. 28S is drawn together with 5.8S, as two chains in one figure.
 - Draws human U1, U2, U4, U5 and U6 snRNA and U8 snoRNA the same way, from their published diagrams.
-- Sizes the canvas to the figure, so long molecules fit; the canvas can be panned by dragging its background and zoomed with Ctrl + scroll or a pinch.
+- Sizes the canvas to the figure, so long molecules fit; the canvas can be panned by dragging its background and zoomed with Ctrl + scroll or a pinch. While the view moves, only the view changes: the figure is not drawn again, so a large figure follows the pointer without lag.
 - Displays nucleotides as editable SVG text for publication output.
 - Draws base-pairing lines from template-defined pairs or user-provided dot-bracket input.
 - Recognizes lab modification codes and symbols from `symblol_notebook/symbol_mapping.csv`.
@@ -206,7 +206,7 @@ How a pair is shown depends on how far apart its two bases are in the drawing, m
 - Check against a second annotation: 112 of the 163 pairs, with the same class, are in the current FR3D annotation of 4V6X at the BGSU RNA 3D Hub. The 51 others are in the RiboVision table only (an older FR3D run).
 - Limit: 4V6X is a cryo-EM model at about 5 Å. At that resolution the class of a non-canonical pair comes from the fitted model, not from density that shows the hydrogen bonds. The pairs are drawn as the published table gives them.
 
-The figure is large: 3,856 × 4,449 px in Bubble and 3,113 × 3,587 px in Letter. The editor opens it fitted to the window; zoom in to read or edit bases. Redrawing 1,869 bases takes a moment, so dragging a base is slower than on the small presets.
+The figure is large: 4,104 × 4,736 px in Bubble and 3,113 × 3,587 px in Letter. The editor opens it fitted to the window; zoom in to read or edit bases. Redrawing 1,869 bases takes a moment, so dragging a base is slower than on the small presets.
 
 | Letter | Bubble |
 | --- | --- |
@@ -242,7 +242,7 @@ The figure draws no such line. The backbone stops at both ends, and each end has
 
 A step counts as drawn apart when it is more than twelve ordinary backbone steps long; the six are 29 to 70 steps long, and no other step in the figure is longer than 6. No other preset has such a step.
 
-The figure is large: 6,395 × 7,916 px in Bubble and 5,144 × 6,361 px in Letter. The editor opens it fitted to the window; zoom in to read or edit bases. Redrawing 5,227 bases takes about half a second, so dragging a base is slow.
+The figure is large: 6,812 × 8,436 px in Bubble and 5,144 × 6,361 px in Letter. The editor opens it fitted to the window; zoom in to read or edit bases. Moving and zooming the view is immediate. Redrawing 5,227 bases takes about half a second, so dragging a base is slow.
 
 | Letter | Bubble |
 | --- | --- |
@@ -318,7 +318,7 @@ For comparison, the RNAcentral diagram of the same sequence, with the 5′ stem-
 
 The other figures are in `docs/` (`snrna-u2-*`, `snrna-u4-*`, `snorna-u8-*`) next to their published diagrams in `docs/reference/`.
 
-The Letter style draws every base exactly at its published place. In the Bubble theme unpaired bases are drawn slightly off it where the published diagram sets them closer together than one circle is wide: hairpin loops open by a few pixels, and a base bulged out of a helix (in U1, U2 and U4) moves outward by up to about two thirds of a base spacing. Paired bases never move.
+The Letter style draws every base exactly at its published place. In the Bubble theme paired bases never move, and unpaired bases are drawn off their published place only where the published diagram sets them closer together than circles allow (see "Bubble theme on the rRNA presets" below).
 
 ## Modification Input
 
@@ -377,7 +377,23 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S, 5.8S, 18S and 28S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Letter style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
+The 5S, 5.8S, 18S and 28S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Letter style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. No helix is re-arranged between themes.
+
+A published diagram is drawn for letters, which need less room than circles. In the Bubble theme:
+
+- One backbone step is 32 px, and two circles are never closer than 5 px to each other. The circle size follows from that (radius 12.3 to 13.5 px, depending on the preset).
+- Paired bases stand exactly where the published diagram puts them.
+- An unpaired run (a bulge, a loop, a strand between two helices) keeps its published positions when its circles have room there. Most runs do.
+- A crowded run, where a circle would stand closer than that to another, is drawn as one even arc from the paired base before it to the paired base after it: every base one step from the next, on the side of the helix where the published diagram has the run. A bulged base becomes the tip of an even triangle; a tight loop becomes a round one.
+- The arc is not used where it would come too close to another part of the figure, where it would carry a base more than one and a half steps from its published place, or where it would take the room of a structure-pair mark (18S). Such a run keeps its published positions, and its circles are moved apart one by one for display.
+
+| Preset | Runs drawn as even arcs | Bases in them |
+| --- | --- | --- |
+| U1, U2, U4, U5, U6, U8 | 6, 8, 6, 2, 2, 4 | 39, 33, 22, 9, 7, 19 |
+| 18S | 79 of 284 unpaired runs | 263 of 1,869 |
+| 28S with 5.8S | 196 of 668 unpaired runs | 430 of 5,227 |
+
+The 5S and 5.8S presets have no crowded run that is redrawn; they get the wider spacing only. The Letter style is not affected: every base is at its published place. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
@@ -403,7 +419,7 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, 18S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it; for U1 also that stem-loops 1 and 2 keep their published shape and that the junction keeps the published round loop. For 18S the tests read the two template files in `docs/reference/` and check every position and every pair against them, that the reference sequence differs from the template sequence at the two unpaired positions named above only, and that no two of the 1,869 bubbles overlap. They also check the 163 pairs of the three-dimensional structure: the list (in range, in order, none a template pair, each with a class), the central pseudoknot and the long-range helix by position and base, the counts by kind, and that with or without them every base, the canvas and the bubble size are the same. And how the pairs are shown: which are pair lines, which are partner strands and which carry symbols, that every drawn mark is within its length limit with no base on its line, that the 15 distant pairs form seven helices and 14 partner strands, that no partner copy overlaps a base or another copy in either style, and the shape and side of each Leontis-Westhof symbol. For 28S with 5.8S the tests read the two template files of the large subunit in the same way: every position and every pair, that the template sequence is the two reference sequences with no difference, the chain and chain number of every base, the 38 pairs between the chains, the six places where a part is drawn apart and that no other backbone step is long, that the notes at those places stand clear of every base and of each other in both styles, that no two of the 5,227 bubbles overlap, and that one chain entered alone is drawn as that chain. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan. Every figure in `docs/` is converted to PDF: the test checks the page size, the cross-reference table, that each text element and each shape of the SVG is on the page, and that Ψ and raised digits are written as such.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, 18S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes (in the Bubble size: every paired base and every run that is not redrawn at its published place; every redrawn run unpaired, evenly spaced, on the published side, and within one and a half steps of its published place; at least 5 px of air between any two circles), and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it; for U1 also that stem-loops 1 and 2 keep their published shape and that the junction keeps the published round loop. For 18S the tests read the two template files in `docs/reference/` and check every position and every pair against them, that the reference sequence differs from the template sequence at the two unpaired positions named above only, and that no two of the 1,869 bubbles overlap. They also check the 163 pairs of the three-dimensional structure: the list (in range, in order, none a template pair, each with a class), the central pseudoknot and the long-range helix by position and base, the counts by kind, and that with or without them every base, the canvas and the bubble size are the same. And how the pairs are shown: which are pair lines, which are partner strands and which carry symbols, that every drawn mark is within its length limit with no base on its line, that the 15 distant pairs form seven helices and 14 partner strands, that no partner copy overlaps a base or another copy in either style, and the shape and side of each Leontis-Westhof symbol. For 28S with 5.8S the tests read the two template files of the large subunit in the same way: every position and every pair, that the template sequence is the two reference sequences with no difference, the chain and chain number of every base, the 38 pairs between the chains, the six places where a part is drawn apart and that no other backbone step is long, that the notes at those places stand clear of every base and of each other in both styles, that no two of the 5,227 bubbles overlap, and that one chain entered alone is drawn as that chain. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan. Every figure in `docs/` is converted to PDF: the test checks the page size, the cross-reference table, that each text element and each shape of the SVG is on the page, and that Ψ and raised digits are written as such.
 
 ## Export Figures
 

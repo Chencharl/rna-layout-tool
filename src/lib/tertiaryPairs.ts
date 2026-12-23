@@ -213,6 +213,10 @@ export function buildPartnerStrands(
         (point) => Math.hypot(point.x - middle.x, point.y - middle.y) <= reach,
       );
       const around = all.filter((point) => Math.hypot(point.x - middle.x, point.y - middle.y) <= reach * 2);
+      // A number stands past the end of the strand, so it is checked against bases further out too.
+      const aroundNumbers = [...all, ...taken].filter(
+        (point) => Math.hypot(point.x - middle.x, point.y - middle.y) <= reach * 2 + 80,
+      );
       const centre = {
         x: around.reduce((sum, point) => sum + point.x, 0) / Math.max(1, around.length),
         y: around.reduce((sum, point) => sum + point.y, 0) / Math.max(1, around.length),
@@ -269,7 +273,7 @@ export function buildPartnerStrands(
         const ways = [along, turn(along, 45), turn(along, -45), direction, turn(direction, 60), turn(direction, -60), turn(along, 90), turn(along, -90)];
         const halfWidth = String(partner.pos).length * 3.1;
         let first: PartnerStrand["numbers"][number] | null = null;
-        for (const stretch of [1, 1.6]) {
+        for (const stretch of [1, 1.6, 2.2, 2.9]) {
           for (const way of ways) {
             const anchor: "start" | "middle" | "end" = way.x > 0.35 ? "start" : way.x < -0.35 ? "end" : "middle";
             const spot = {
@@ -286,7 +290,7 @@ export function buildPartnerStrands(
                 (point) => point === skip || probes.every((probe) => Math.hypot(point.x - probe.x, point.y - probe.y) >= room),
               );
             if (
-              clearOf(nearby, options.baseRadius + 5) &&
+              clearOf(aroundNumbers, options.baseRadius + 5) &&
               clearOf(partners, options.partnerRadius + 4, partner) &&
               clearOf(takenNumbers, 15)
             ) {

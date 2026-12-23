@@ -49,7 +49,7 @@ function isDrawable(nucleotide: RnaNucleotide) {
 }
 
 /** Largest radius (capped) that keeps paired, template-fixed bubbles from touching. */
-export function getBubbleRadius(nucleotides: RnaNucleotide[], stems: RnaStem[]): number {
+export function getBubbleRadius(nucleotides: RnaNucleotide[], stems: RnaStem[], gap = BUBBLE_GAP): number {
   const paired = new Set<number>();
   stems.forEach((stem) => {
     paired.add(stem.from);
@@ -72,7 +72,7 @@ export function getBubbleRadius(nucleotides: RnaNucleotide[], stems: RnaStem[]):
     return BUBBLE_MAX_RADIUS;
   }
 
-  return Math.max(BUBBLE_MIN_RADIUS, Math.min(BUBBLE_MAX_RADIUS, (minDistance - BUBBLE_GAP) / 2));
+  return Math.max(BUBBLE_MIN_RADIUS, Math.min(BUBBLE_MAX_RADIUS, (minDistance - gap) / 2));
 }
 
 /**
