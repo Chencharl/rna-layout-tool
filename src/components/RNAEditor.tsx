@@ -602,7 +602,10 @@ export function RNAEditor() {
   const sequenceError =
     notice?.level === "error" && notice.id.startsWith("sequence-") ? notice.text : null;
   const selectedPositionLabel = selectedNucleotide
-    ? selectedNucleotide.positionLabel ??
+    ? (selectedNucleotide.chain !== undefined && selectedNucleotide.chainPosition !== undefined
+        ? `${selectedNucleotide.chainPosition} of ${selectedNucleotide.chain}`
+        : undefined) ??
+      selectedNucleotide.positionLabel ??
       selectedNucleotide.sprinzlLabel ??
       selectedNucleotide.sequenceIndex?.toString() ??
       selectedNucleotide.pos.toString()

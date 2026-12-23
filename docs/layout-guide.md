@@ -6,7 +6,7 @@
 
 - Draws tRNA cloverleaf figures using stable Sprinzl-style template slots. The D, anticodon and T loops are circles sized to the number of bases they hold; a long variable arm is a straight helix with a round loop.
 - Draws the 22 human mitochondrial tRNAs in the same cloverleaf, each base at its published position number, so their short loops, short stems and the missing D arm of mt-tRNA-Ser(AGY) are drawn as they are.
-- Draws human 5S, 5.8S and 18S rRNA on the base positions of their published secondary-structure diagrams.
+- Draws human 5S, 5.8S, 18S and 28S rRNA on the base positions of their published secondary-structure diagrams. 28S is drawn together with 5.8S, as two chains in one figure.
 - Draws human U1, U2, U4, U5 and U6 snRNA and U8 snoRNA the same way, from their published diagrams.
 - Sizes the canvas to the figure, so long molecules fit; the canvas can be panned by dragging its background and zoomed with Ctrl + scroll or a pinch.
 - Displays nucleotides as editable SVG text for publication output.
@@ -24,6 +24,7 @@
 - `rRNA 5S Secondary Structure`
 - `rRNA 5.8S Secondary Structure`
 - `rRNA 18S Secondary Structure`
+- `rRNA 28S Secondary Structure (with 5.8S)`
 - `snRNA U1`, `U2`, `U4`, `U5`, `U6` and `snoRNA U8 Secondary Structure`
 - `mRNA Linear Strand`
 - `miRNA Hairpin`
@@ -40,6 +41,7 @@ Every preset figure is checked against a published secondary-structure diagram o
 | Human 5S rRNA | RNAcentral [URS000002B0D5](https://rnacentral.org/rna/URS000002B0D5/9606), drawn by R2DT from the Comparative RNA Web Site (CRW) template `d.5.e.B.taurus` | Pairing and the position of every base |
 | Human 5.8S rRNA | RNAcentral [URS00006CE1FB](https://rnacentral.org/rna/URS00006CE1FB/9606), drawn by R2DT from the RiboVision template `HS_LSU_3D` | Pairing and the position of every base |
 | Human 18S rRNA (1,869 nt) | R2DT template `HS_SSU_3D` (the RiboVision drawing of the human small-subunit rRNA), kept in `docs/reference/` as its two files. Sequence: RefSeq NR_003286.4, RNAcentral [URS0000726FAB](https://rnacentral.org/rna/URS0000726FAB/9606) | Pairing and the position of every base |
+| Human 28S rRNA (5,070 nt) with 5.8S rRNA (157 nt) | R2DT template `HS_LSU_3D` (the RiboVision drawing of the rRNA of the human large subunit), kept in `docs/reference/` as its two files. Sequences: RefSeq NR_003287.4, RNAcentral [URS000075EC78](https://rnacentral.org/rna/URS000075EC78/9606), and RefSeq NR_003285.3, RNAcentral [URS0000005270](https://rnacentral.org/rna/URS0000005270/9606) | Pairing and the position of every base |
 | Human U1 snRNA (164 nt) | RNAcentral [URS000032B6B6](https://rnacentral.org/rna/URS000032B6B6/9606), drawn by R2DT from Rfam `RF00003`. Pairs corrected to Fig. 1-figure supplement 2A of Kondo et al. 2015, eLife 4:e04986, [doi:10.7554/eLife.04986](https://doi.org/10.7554/eLife.04986) | The position of every base outside the junction; pairing from the eLife figure (three pairs differ from the RNAcentral diagram) |
 | Human U2 snRNA (188 nt) | RNAcentral [URS00003EE995](https://rnacentral.org/rna/URS00003EE995/9606), Rfam `RF00004` | Pairing and the position of every base |
 | Human U4 snRNA (144 nt) | RNAcentral [URS00003F07BD](https://rnacentral.org/rna/URS00003F07BD/9606), Rfam `RF00015`. 3′ stem-loop from Fig. 1 of Wersig & Bindereif 1990, Nucleic Acids Res 18:6223-6229, [doi:10.1093/nar/18.21.6223](https://doi.org/10.1093/nar/18.21.6223) | Pairing and the position of bases 1 to 126; the 3′ stem-loop (127 to 144) is added from the 1990 figure |
@@ -210,6 +212,42 @@ The figure is large: 3,856 × 4,449 px in Bubble and 3,113 × 3,587 px in Letter
 | --- | --- |
 | ![Human 18S rRNA, Letter style](rrna-18s-letter.svg) | ![Human 18S rRNA, Bubble style](rrna-18s-bubble.svg) |
 
+## 28S rRNA Notes
+
+The 28S preset is human 28S rRNA, RefSeq NR_003287.4 (RNA28SN5), 5,070 nt, drawn together with human 5.8S rRNA, RefSeq NR_003285.3 (RNA5-8SN5), 157 nt. RNAcentral URS000075EC78 and URS0000005270 are the same two sequences.
+
+Pairing and base positions are those of the R2DT template `HS_LSU_3D`, the human large-subunit template of the RiboVision set ([r2dt-bio/R2DT](https://github.com/r2dt-bio/R2DT), `data/ribovision-lsu`, commit `e5e5128`, Apache-2.0; Sweeney et al. 2021, Nat Commun 12:3494, [doi:10.1038/s41467-021-23555-5](https://doi.org/10.1038/s41467-021-23555-5)). RiboVision drew these rRNA structures from the three-dimensional structure of the ribosome (Petrov et al. 2014, PLoS One 9:e88222, [doi:10.1371/journal.pone.0088222](https://doi.org/10.1371/journal.pone.0088222)). The two template files are in `docs/reference/` unchanged, and the tests compare every position and every pair with them.
+
+The template sequence is the two reference sequences, 5.8S first and then 28S, with no position that differs.
+
+What the figure does and does not show:
+
+- 1,553 pairs, 1,414 Watson-Crick and 139 G·U, all nested. These are all the pairs in the template file.
+- 38 of the pairs join 5.8S and 28S: 5.8S pairs with bases in the first 430 positions of 28S. This is why the two are in one figure. 28S drawn alone would show those 38 bases of 28S as unpaired, which the published structure does not.
+- The template has no pseudoknots and no non-canonical pairs. The pairs of the three-dimensional structure beyond the template (as drawn for 18S) are not in this figure.
+
+### Two chains in one figure
+
+- Each chain has its own 5′ and 3′ mark, with the name of the chain beside it.
+- Each chain is numbered on its own, from 1. `Position numbers` shows 1, every tenth position and the last position of each chain, so "10" appears once in 5.8S and once in 28S. The panel on the right names the chain of the selected base ("Position 1077 of 28S").
+- The backbone is not drawn from the last base of 5.8S to the first base of 28S.
+- The sequence box takes the two sequences as one, 5.8S and then 28S (5,227 positions). It also takes one of them alone: a sequence of 5,070 positions is drawn as 28S, and a sequence of 157 positions as 5.8S; the other chain then shows its reference sequence, and a note under the box says so. Entering 28S alone keeps position N of the box at position N of 28S, which is the simpler way to mark modified positions.
+- The 5.8S chain here is the 157-nt RefSeq sequence. The `rRNA 5.8S Secondary Structure` preset draws the 153-nt sequence, which is the same without the first base and the last three.
+
+### Parts drawn apart
+
+The published drawing sets three parts of 28S apart from the place where they join the rest: positions 114–159, 1340–1516 and 4735–4964. A backbone line from each of their six ends to its neighbour would be 29 to 70 steps long and would run over other helices.
+
+The figure draws no such line. The backbone stops at both ends, and each end has a short dotted tick and a note that names the base the strand continues with: "to 114" at base 113, and "from 113" at base 114. The six places are 113/114, 159/160, 1339/1340, 1516/1517, 4734/4735 and 4964/4965. Every base stays where the published drawing puts it.
+
+A step counts as drawn apart when it is more than twelve ordinary backbone steps long; the six are 29 to 70 steps long, and no other step in the figure is longer than 6. No other preset has such a step.
+
+The figure is large: 6,395 × 7,916 px in Bubble and 5,144 × 6,361 px in Letter. The editor opens it fitted to the window; zoom in to read or edit bases. Redrawing 5,227 bases takes about half a second, so dragging a base is slow.
+
+| Letter | Bubble |
+| --- | --- |
+| ![Human 28S and 5.8S rRNA, Letter style](rrna-28s-letter.svg) | ![Human 28S and 5.8S rRNA, Bubble style](rrna-28s-bubble.svg) |
+
 ## snRNA and snoRNA Notes
 
 The presets draw the human reference sequences on the diagrams RNAcentral publishes for them. Those diagrams follow the consensus structure of the Rfam family, which is built for the whole family and not for the human RNA alone. Each one was therefore compared with the Rfam seed alignment and with a secondary structure of the human RNA in the literature; U2, U5 and U8 are drawn as published, U1 and U4 are corrected and U6 is drawn from a figure in the literature (see below):
@@ -339,7 +377,7 @@ In the Bubble theme, unpaired bases that would overlap are nudged apart for disp
 
 ### Bubble theme on the rRNA presets
 
-The 5S, 5.8S and 18S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Letter style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
+The 5S, 5.8S, 18S and 28S presets, and the snRNA and snoRNA presets, are the same published drawings in every theme. The Letter style draws them at a tighter size; the Bubble theme draws them larger, so that one circle per base fits. Nothing is re-arranged between themes. Entering or leaving Bubble on one of these presets redraws the figure at the other size, so manual drags are not carried across.
 
 Pair markers follow the sequence: a line is a Watson-Crick pair, a filled dot is G·U, and an open circle is a template pair that is neither for the pasted sequence. The pairing itself comes from the published references named in the 5S and 5.8S notes and is not a structure prediction.
 
@@ -365,7 +403,7 @@ npm run start
 npm run test:structure
 ```
 
-The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, 18S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it; for U1 also that stem-loops 1 and 2 keep their published shape and that the junction keeps the published round loop. For 18S the tests read the two template files in `docs/reference/` and check every position and every pair against them, that the reference sequence differs from the template sequence at the two unpaired positions named above only, and that no two of the 1,869 bubbles overlap. They also check the 163 pairs of the three-dimensional structure: the list (in range, in order, none a template pair, each with a class), the central pseudoknot and the long-range helix by position and base, the counts by kind, and that with or without them every base, the canvas and the bubble size are the same. And how the pairs are shown: which are pair lines, which are partner strands and which carry symbols, that every drawn mark is within its length limit with no base on its line, that the 15 distant pairs form seven helices and 14 partner strands, that no partner copy overlaps a base or another copy in either style, and the shape and side of each Leontis-Westhof symbol. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan. Every figure in `docs/` is converted to PDF: the test checks the page size, the cross-reference table, that each text element and each shape of the SVG is on the page, and that Ψ and raised digits are written as such.
+The structure test covers tRNA template mapping, modification parsing, dot-bracket pairing, the Bubble theme geometry (no overlapping bubbles or labels on yeast tRNA-Phe), and the published sources of the figures: every base of the 5S, 5.8S, 18S, snRNA and snoRNA presets is checked against the position the published diagram gives it, in the text and Bubble sizes, and the pairings of those presets and of yeast and human tRNA-Phe are checked against the published structures. For U1 and U4 the tests list the corrected pairs, and check that every base outside the corrected part is where the RNAcentral diagram in `docs/reference/` draws it; for U1 also that stem-loops 1 and 2 keep their published shape and that the junction keeps the published round loop. For 18S the tests read the two template files in `docs/reference/` and check every position and every pair against them, that the reference sequence differs from the template sequence at the two unpaired positions named above only, and that no two of the 1,869 bubbles overlap. They also check the 163 pairs of the three-dimensional structure: the list (in range, in order, none a template pair, each with a class), the central pseudoknot and the long-range helix by position and base, the counts by kind, and that with or without them every base, the canvas and the bubble size are the same. And how the pairs are shown: which are pair lines, which are partner strands and which carry symbols, that every drawn mark is within its length limit with no base on its line, that the 15 distant pairs form seven helices and 14 partner strands, that no partner copy overlaps a base or another copy in either style, and the shape and side of each Leontis-Westhof symbol. For 28S with 5.8S the tests read the two template files of the large subunit in the same way: every position and every pair, that the template sequence is the two reference sequences with no difference, the chain and chain number of every base, the 38 pairs between the chains, the six places where a part is drawn apart and that no other backbone step is long, that the notes at those places stand clear of every base and of each other in both styles, that no two of the 5,227 bubbles overlap, and that one chain entered alone is drawn as that chain. For each of the 22 human mitochondrial tRNAs it checks that every base is drawn at its published number, that no two bases overlap, and that the pairs drawn are those of tRNAdb and of the RNAcentral diagram, apart from the differences between the sources listed above. It also checks that the canvas depends on the figure only (the same sequence gives the same figure and canvas whatever was drawn before) and that the exported framing ignores zoom and pan. Every figure in `docs/` is converted to PDF: the test checks the page size, the cross-reference table, that each text element and each shape of the SVG is on the page, and that Ψ and raised digits are written as such.
 
 ## Export Figures
 

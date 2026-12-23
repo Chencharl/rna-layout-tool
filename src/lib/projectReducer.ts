@@ -55,8 +55,10 @@ export function projectReducer(project: RnaProject, action: ProjectAction): RnaP
         if (action.key === "base" && typeof action.value === "string") {
           const parsed = parseSequenceWithModifications([action.value])[0];
           const sequenceIndex = nucleotide.sequenceIndex ?? action.pos;
+          // In a figure of several chains, a base of a chain shown from its reference has no place in the sequence.
+          const isReferenceOnly = nucleotide.chain !== undefined && nucleotide.sequenceIndex === undefined;
 
-          if (sequenceIndex >= 1 && sequenceIndex <= sequence.length) {
+          if (!isReferenceOnly && sequenceIndex >= 1 && sequenceIndex <= sequence.length) {
             sequence[sequenceIndex - 1] = action.value;
           }
 

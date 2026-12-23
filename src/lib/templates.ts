@@ -10,6 +10,7 @@ import {
   RRNA_5_8S_REFERENCE_SEQUENCE,
 } from "./rrna5_8s";
 import { RRNA_18S_DIAGRAM } from "./rrna18sDiagram";
+import { RRNA_28S_DIAGRAM } from "./rrna28sDiagram";
 import { buildSnrnaLayout, getSnrnaDiagram, PUBLISHED_DIAGRAMS } from "./snrna";
 import { SNRNA_DIAGRAMS } from "./snrnaDiagrams";
 import { buildTrnaCloverleafLayout } from "./mtTrna";
@@ -226,6 +227,20 @@ const RRNA_18S_TEMPLATE: RnaTemplate = {
   stems: [],
 };
 
+/**
+ * Human 28S rRNA, drawn with 5.8S rRNA as on the R2DT / RiboVision diagram of
+ * the large subunit; see rrna28sDiagram.ts.
+ */
+const RRNA_28S_TEMPLATE: RnaTemplate = {
+  id: RRNA_28S_DIAGRAM.id,
+  name: "rRNA 28S Secondary Structure (with 5.8S)",
+  moleculeType: "rRNA",
+  length: RRNA_28S_DIAGRAM.sequence.length,
+  numberingMode: "raw",
+  nucleotides: [],
+  stems: [],
+};
+
 /** One preset per published snRNA / snoRNA diagram; see snrna.ts. */
 const SNRNA_TEMPLATES: RnaTemplate[] = SNRNA_DIAGRAMS.map((diagram) => {
   const [name, kind] = diagram.label.split(" ");
@@ -281,6 +296,7 @@ export const BUILTIN_TEMPLATES: RnaTemplate[] = [
   RRNA_5S_TEMPLATE,
   RRNA_5_8S_TEMPLATE,
   RRNA_18S_TEMPLATE,
+  RRNA_28S_TEMPLATE,
   ...SNRNA_TEMPLATES,
   FREE_CANVAS_TEMPLATE,
 ];

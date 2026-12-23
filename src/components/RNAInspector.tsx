@@ -105,7 +105,12 @@ export function RNAInspector({
     <div className="inspector">
       <section className="group">
         <div className="group-heading">
-          <h2>Position {nucleotide.positionLabel ?? nucleotide.sprinzlLabel ?? nucleotide.pos}</h2>
+          <h2>
+            Position{" "}
+            {nucleotide.chain
+              ? `${nucleotide.chainPosition ?? nucleotide.pos} of ${nucleotide.chain}`
+              : nucleotide.positionLabel ?? nucleotide.sprinzlLabel ?? nucleotide.pos}
+          </h2>
           <span className="residue-badge">{nucleotide.modification ?? nucleotide.base}</span>
         </div>
 

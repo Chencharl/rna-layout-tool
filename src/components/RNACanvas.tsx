@@ -13,6 +13,7 @@ import {
   spreadOverlappingBubbles,
 } from "@/lib/bubbleStyle";
 import { getDisplayPosition } from "@/lib/numbering";
+import { jumpNoteCentre, placeJumpNotes } from "@/lib/strandJumps";
 import { buildPartnerStrands, medianPairWidth, pairSymbols } from "@/lib/tertiaryPairs";
 import { usesPublishedDiagram } from "@/lib/templates";
 import { clampZoom, getViewBox, zoomIn, zoomOut } from "@/lib/viewport";
@@ -217,6 +218,9 @@ function getClearLabelPosition(
 
 /** Line and symbol colour of the non-Watson-Crick pair marks, in both styles. */
 const TERTIARY_PAIR_STROKE = "#64748b";
+/** Notes at a strand jump ("to 114", "from 113"): colour, and the width of one character at their size. */
+const JUMP_NOTE_COLOR = "#64748b";
+const JUMP_NOTE_CHARACTER = 5.6;
 
 /** Partner strands (Watson-Crick pairs of bases far apart in the drawing), in both styles. */
 const PARTNER_STRAND = { stroke: "#bc4c00", fill: "#fff1e5", band: "#ffe3c8" } as const;
@@ -455,8 +459,11 @@ export function RNACanvas({
     project.renderMode === "structure_constrained_mode" ||
     project.renderMode === "atypical_mode";
   const tRnaNodeRadius = 11;
-  const backboneSourceNodes =
-    isConventionalTRna && slotOrderedNucleotides.length > 0
+  // A figure of several chains is drawn whole even when the sequence holds one chain only.
+  const hasChains = canvasNucleotides.some((nucleotide) => nucleotide.chain !== undefined);
+  const backboneSourceNodes = hasChains
+    ? orderedNucleotides
+    : isConventionalTRna && slotOrderedNucleotides.length > 0
       ? slotOrderedNucleotides
       : sequenceOrderedNucleotides.length > 0
         ? sequenceOrderedNucleotides
@@ -468,6 +475,11 @@ export function RNACanvas({
       to: backboneSourceNodes[index + 1],
     }))
     .filter((segment) => {
+      // A figure of several chains (28S with 5.8S): the backbone stops between two chains.
+      // It also stops where the published drawing sets a part of the molecule apart (strandJumps.ts).
+      if (segment.from.chain !== segment.to.chain || segment.from.strandJump) {
+        return false;
+      }
       if (!isStructureConstrained) {
         return true;
       }
@@ -485,6 +497,7 @@ export function RNACanvas({
   const getPositionText = (nucleotide: (typeof canvasNucleotides)[number]) =>
     nucleotide.positionLabel ??
     nucleotide.sprinzlLabel ??
+    nucleotide.chainPosition?.toString() ??
     nucleotide.sequenceIndex?.toString() ??
     getDisplayPosition(nucleotide.pos, project.numberingMode);
   const getNumberText = (nucleotide: (typeof canvasNucleotides)[number]): string | undefined => {
@@ -549,6 +562,30 @@ export function RNACanvas({
       return { left: left - 1, right: left + width + 1, top: number.y - 7, bottom: number.y + 7 };
     }),
   ]);
+  // Strand jumps: instead of a line across the figure, each end names the base the strand continues with.
+  const jumpNotes = useMemo(() => {
+    const numberOf = (nucleotide: (typeof backboneSourceNodes)[number]) =>
+      String(nucleotide.chainPosition ?? nucleotide.positionLabel ?? nucleotide.pos);
+    const ends = backboneSourceNodes.flatMap((nucleotide, index) => {
+      const next = backboneSourceNodes[index + 1];
+      return nucleotide.strandJump && next && next.chain === nucleotide.chain
+        ? [
+            {
+              from: { pos: nucleotide.pos, label: numberOf(nucleotide), point: nucleotide, neighbour: backboneSourceNodes[index - 1] },
+              to: { pos: next.pos, label: numberOf(next), point: next, neighbour: backboneSourceNodes[index + 2] },
+            },
+          ]
+        : [];
+    });
+    return ends.length > 0
+      ? placeJumpNotes(ends, canvasNucleotides, { baseRadius: isBubble ? bubbleRadius : 9, characterWidth: JUMP_NOTE_CHARACTER })
+      : [];
+  }, [backboneSourceNodes, canvasNucleotides, isBubble, bubbleRadius]);
+  const jumpNoteBoxes = jumpNotes.map((note) => {
+    const centre = jumpNoteCentre(note, JUMP_NOTE_CHARACTER);
+    const half = (note.text.length * JUMP_NOTE_CHARACTER) / 2;
+    return { left: centre.x - half - 2, right: centre.x + half + 2, top: centre.y - 8, bottom: centre.y + 8 };
+  });
   const numberObstacles: Array<{ x: number; y: number }> = [];
   const numberSpots = new Map<number, { x: number; y: number }>();
   if (isRrnaTemplate && !isBubble) {
@@ -558,6 +595,9 @@ export function RNACanvas({
         .map((nucleotide) => [nucleotide.pos, nucleotide]),
     );
     visibleByPos.forEach((nucleotide) => numberObstacles.push({ x: nucleotide.x, y: nucleotide.y }));
+    jumpNoteBoxes.forEach((box) => {
+      [box.left, (box.left + box.right) / 2, box.right].forEach((x) => numberObstacles.push({ x, y: (box.top + box.bottom) / 2 }));
+    });
     placedStems.forEach((stem) => {
       const from = visibleByPos.get(stem.from);
       const to = visibleByPos.get(stem.to);
@@ -624,20 +664,42 @@ export function RNACanvas({
       }
     });
   }
-  const firstNucleotide = backboneSourceNodes[0];
-  const secondNucleotide = backboneSourceNodes[1];
-  const lastNucleotide = backboneSourceNodes.at(-1);
-  const previousNucleotide = backboneSourceNodes.at(-2);
-  const fivePrimeLabel = firstNucleotide
-    ? getTerminalLabelPosition(firstNucleotide, secondNucleotide, canvasNucleotides)
-    : null;
-  const threePrimeLabel = lastNucleotide
-    ? getTerminalLabelPosition(lastNucleotide, previousNucleotide, canvasNucleotides)
-    : null;
+  // One strand per chain: a figure of several chains (28S with 5.8S) has a 5′ and a 3′ mark for
+  // each, with the name of the chain beside it. Everything else is one strand with two marks.
+  const strands: Array<typeof backboneSourceNodes> = [];
+  backboneSourceNodes.forEach((nucleotide, index) => {
+    if (index === 0 || nucleotide.chain !== backboneSourceNodes[index - 1].chain) {
+      strands.push([]);
+    }
+    strands[strands.length - 1].push(nucleotide);
+  });
+  const terminalMarks: Array<{ end: "5'" | "3'"; x: number; y: number; chain?: string }> = [];
+  strands.forEach((strand) => {
+    const chain = strands.length > 1 ? strand[0].chain : undefined;
+    const ends: Array<["5'" | "3'", (typeof strand)[number], (typeof strand)[number] | undefined]> = [
+      ["5'", strand[0], strand[1]],
+      ["3'", strand[strand.length - 1], strand[strand.length - 2]],
+    ];
+    ends.forEach(([end, terminal, neighbor]) => {
+      // With several chains two ends can be next to each other; a mark then keeps off the marks before it.
+      const taken = chain
+        ? terminalMarks.flatMap((mark) => [
+            { x: mark.x + 9, y: mark.y - 6 },
+            { x: mark.x + 34, y: mark.y - 6 },
+          ])
+        : [];
+      const spot = getTerminalLabelPosition(terminal, neighbor, [...canvasNucleotides, ...taken]);
+      terminalMarks.push({ end, x: spot.x, y: spot.y, chain });
+    });
+  });
+  const threePrimeLabel = terminalMarks.filter((mark) => mark.end === "3'").at(-1) ?? null;
   // The 5′ and 3′ marks are drawn at a fixed spot; position labels keep off them.
-  const terminalLabelBoxes = [fivePrimeLabel, threePrimeLabel].flatMap((label) =>
-    label ? [{ left: label.x - 3, right: label.x + 22, top: label.y - 17, bottom: label.y + 5 }] : [],
-  );
+  const terminalLabelBoxes = terminalMarks.map((mark) => ({
+    left: mark.x - 3,
+    right: mark.x + 22 + (mark.chain ? 8 + mark.chain.length * 7 : 0),
+    top: mark.y - 17,
+    bottom: mark.y + 5,
+  }));
   const bubbleLabelLayout =
     isBubble && bubblePositions
       ? buildBubbleLabelLayout(
@@ -647,7 +709,7 @@ export function RNACanvas({
           bubbleRadius,
           bubbleLabelText,
           undefined,
-          [...terminalLabelBoxes, ...partnerLabelBoxes],
+          [...terminalLabelBoxes, ...partnerLabelBoxes, ...jumpNoteBoxes],
           tertiaryLines,
         )
       : null;
@@ -1506,10 +1568,39 @@ export function RNACanvas({
               </g>
             );
           })}
-          {fivePrimeLabel ? (
+          {jumpNotes.flatMap((note) => [
+            <line
+              key={`jump-tick-${note.pos}`}
+              x1={note.tick.x1}
+              y1={note.tick.y1}
+              x2={note.tick.x2}
+              y2={note.tick.y2}
+              stroke={JUMP_NOTE_COLOR}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeDasharray="1 3.2"
+              pointerEvents="none"
+            />,
             <text
-              x={fivePrimeLabel.x}
-              y={fivePrimeLabel.y}
+              key={`jump-note-${note.pos}`}
+              x={note.x}
+              y={note.y}
+              textAnchor={note.anchor}
+              dominantBaseline="central"
+              fontSize="11"
+              fontWeight="600"
+              fill={JUMP_NOTE_COLOR}
+              fontFamily="'Avenir Next', 'Segoe UI', sans-serif"
+              pointerEvents="none"
+            >
+              {note.text}
+            </text>,
+          ])}
+          {terminalMarks.flatMap((mark, index) => [
+            <text
+              key={`terminal-${index}`}
+              x={mark.x}
+              y={mark.y}
               fontSize="18"
               fill={theme.base}
               fontWeight="700"
@@ -1520,26 +1611,25 @@ export function RNACanvas({
               }
               pointerEvents="none"
             >
-              5&apos;
-            </text>
-          ) : null}
-          {threePrimeLabel ? (
-            <text
-              x={threePrimeLabel.x}
-              y={threePrimeLabel.y}
-              fontSize="18"
-              fill={theme.base}
-              fontWeight="700"
-              fontFamily={
-                isConventionalTRna
-                  ? "'Helvetica Neue', 'Avenir Next', 'Segoe UI', sans-serif"
-                  : "'Avenir Next', 'Segoe UI', sans-serif"
-              }
-              pointerEvents="none"
-            >
-              3&apos;
-            </text>
-          ) : null}
+              {mark.end}
+            </text>,
+            ...(mark.chain
+              ? [
+                  <text
+                    key={`terminal-chain-${index}`}
+                    x={mark.x + 20}
+                    y={mark.y}
+                    fontSize="13"
+                    fill={theme.base}
+                    fontWeight="600"
+                    fontFamily="'Avenir Next', 'Segoe UI', sans-serif"
+                    pointerEvents="none"
+                  >
+                    {mark.chain}
+                  </text>,
+                ]
+              : []),
+          ])}
           {isConventionalTRna && threePrimeLabel ? (
             <text
               x={threePrimeLabel.x + 20}

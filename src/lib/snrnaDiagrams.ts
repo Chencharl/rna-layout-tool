@@ -62,6 +62,13 @@ export type PublishedSnrnaDiagram = {
    * positions (`from` to `to`) whose coordinates are not RNAcentral's.
    */
   revision?: { citation: string; doi: string; figure: string; change: string; moved: { from: number; to: number } };
+  /**
+   * Set when the drawing holds more than one RNA chain (28S rRNA is drawn
+   * together with 5.8S rRNA): the chains in the order of `sequence`, which is
+   * then one chain after the other. Each chain has its own 5' and 3' end and
+   * its own position numbers, and the backbone stops between two chains.
+   */
+  chains?: ReadonlyArray<{ name: string; gene: string; accession: string; rnacentral: string; length: number }>;
   sequence: string;
   structure: string;
   coordinates: ReadonlyArray<readonly [number, number]>;
