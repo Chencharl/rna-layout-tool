@@ -98,6 +98,19 @@ export function buildSnrnaLayout(
     });
   });
 
+  // Pairs of the three-dimensional structure outside the nested structure: drawn, never used for placing.
+  // A cis Watson-Crick pair also says what kind it is: Watson-Crick, G-U, or non-canonical.
+  (diagram.structurePairs ?? []).forEach(([from, to, pairClass]) => {
+    const first = nucleotides[from - 1];
+    const second = nucleotides[to - 1];
+    stems.push({
+      from,
+      to,
+      tertiary: pairClass,
+      ...(pairClass === "cWW" && first && second ? { pairStatus: getPairStatus(first.base, second.base) } : {}),
+    });
+  });
+
   return {
     nucleotides,
     stems,

@@ -35,6 +35,15 @@ const ANTICODON_LABELS = new Set(["34", "35", "36"]);
  */
 const STRAIGHT_RUN_BEND = 7.2;
 
+/**
+ * The pairs of the drawn secondary structure. Pairs marked `tertiary` join
+ * bases that the drawing does not place as a pair, so they take no part in
+ * sizing bubbles, in keeping paired bases in place or in placing labels.
+ */
+export function helixStems(stems: RnaStem[]): RnaStem[] {
+  return stems.some((stem) => stem.tertiary) ? stems.filter((stem) => !stem.tertiary) : stems;
+}
+
 function isDrawable(nucleotide: RnaNucleotide) {
   return nucleotide.visible !== false;
 }
@@ -402,6 +411,7 @@ function labelBox(point: BubblePoint, anchor: BubbleLabelPlacement["anchor"], wi
  * The preferred direction points away from the pairing partner (stems) or away
  * from the loop centre (unpaired bases). If that spot collides with a bubble or
  * an earlier label, nearby directions and larger distances are tried.
+ * `stems` are the pairs of the drawn helices (see helixStems).
  */
 export function buildBubbleLabelLayout(
   nucleotides: RnaNucleotide[],
@@ -411,6 +421,7 @@ export function buildBubbleLabelLayout(
   labelTextByPos: Map<number, string>,
   fontSize = BUBBLE_LABEL_FONT_SIZE,
   reserved: ReadonlyArray<BubbleLabelBox> = [],
+  otherLines: ReadonlyArray<readonly [BubblePoint, BubblePoint]> = [],
 ): Map<number, BubbleLabelPlacement> {
   const placements = new Map<number, BubbleLabelPlacement>();
   const drawable = nucleotides.filter((nucleotide) => isDrawable(nucleotide) && positions.has(nucleotide.pos));
@@ -425,11 +436,15 @@ export function buildBubbleLabelLayout(
     partnerByPos.set(stem.to, stem.from);
   });
 
-  const pairLines = stems.flatMap((stem) => {
-    const from = positions.get(stem.from);
-    const to = positions.get(stem.to);
-    return from && to ? [[from, to] as const] : [];
-  });
+  // `otherLines`: drawn lines that are not pairs of a stem (tertiary pairs); a label keeps off them too.
+  const pairLines = [
+    ...stems.flatMap((stem) => {
+      const from = positions.get(stem.from);
+      const to = positions.get(stem.to);
+      return from && to ? [[from, to] as const] : [];
+    }),
+    ...otherLines,
+  ];
 
   // The cells of a stem: the space between two stacked pairs.
   const stemCells = stems.flatMap((stem) => {

@@ -33,6 +33,7 @@ export function createDefaultProject(): RnaProject {
         showSprinzlOverlay: false,
         runSprinzlValidation: false,
         showStemLines: true,
+        showTertiaryPairs: true,
         canvasWidth: 1280,
         canvasHeight: 980,
         nucleotideFontSize: 17,

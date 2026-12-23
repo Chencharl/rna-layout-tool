@@ -8,6 +8,7 @@ import {
   buildBubbleLabelLayout,
   formatBubbleModification,
   getBubbleRadius,
+  helixStems,
   isAnticodonNucleotide,
   spreadOverlappingBubbles,
 } from "@/lib/bubbleStyle";
@@ -213,6 +214,9 @@ function getClearLabelPosition(
   return best;
 }
 
+/** Line colour of pairs outside the drawn secondary structure, in both styles. */
+const TERTIARY_PAIR_STROKE = "#64748b";
+
 function getStemStroke(pairStatus?: string) {
   if (pairStatus === "wobble") {
     return "#0f766e";
@@ -400,13 +404,15 @@ export function RNACanvas({
   const isBubble = project.settings.theme === "bubble";
   // Both depend on the figure only, and take a moment on an rRNA of a few
   // thousand bases, so they are not worked out again when the view is moved.
+  // Pairs of the drawn secondary structure; tertiary pairs are drawn but place nothing.
+  const placedStems = useMemo(() => helixStems(project.stems), [project.stems]);
   const bubbleRadius = useMemo(
-    () => (isBubble ? getBubbleRadius(project.nucleotides, project.stems) : BUBBLE_MAX_RADIUS),
-    [isBubble, project.nucleotides, project.stems],
+    () => (isBubble ? getBubbleRadius(project.nucleotides, placedStems) : BUBBLE_MAX_RADIUS),
+    [isBubble, project.nucleotides, placedStems],
   );
   const bubblePositions = useMemo(
-    () => (isBubble ? spreadOverlappingBubbles(project.nucleotides, project.stems, bubbleRadius) : null),
-    [isBubble, project.nucleotides, project.stems, bubbleRadius],
+    () => (isBubble ? spreadOverlappingBubbles(project.nucleotides, placedStems, bubbleRadius) : null),
+    [isBubble, project.nucleotides, placedStems, bubbleRadius],
   );
   // Bubble style may nudge unpaired bases apart for display; stored coordinates stay untouched.
   const canvasNucleotides = bubblePositions
@@ -489,6 +495,16 @@ export function RNACanvas({
     return (isRrnaTemplate && !nucleotide.modification ? nucleotide.positionLabel : getPositionText(nucleotide)) || undefined;
   };
   // Letter figures of published diagrams: numbers keep clear of the bases, the pair lines and each other.
+  // Lines of the pairs outside the drawn secondary structure, when they are shown.
+  const nucleotideByPos = new Map(canvasNucleotides.map((nucleotide) => [nucleotide.pos, nucleotide]));
+  const tertiaryLines =
+    project.settings.showStemLines && project.settings.showTertiaryPairs !== false
+      ? project.stems.flatMap((stem) => {
+          const from = stem.tertiary ? nucleotideByPos.get(stem.from) : undefined;
+          const to = stem.tertiary ? nucleotideByPos.get(stem.to) : undefined;
+          return from && to && from.status !== "missing" && to.status !== "missing" ? [{ stem, from, to }] : [];
+        })
+      : [];
   const numberObstacles: Array<{ x: number; y: number }> = [];
   const numberSpots = new Map<number, { x: number; y: number }>();
   if (isRrnaTemplate && !isBubble) {
@@ -498,7 +514,7 @@ export function RNACanvas({
         .map((nucleotide) => [nucleotide.pos, nucleotide]),
     );
     visibleByPos.forEach((nucleotide) => numberObstacles.push({ x: nucleotide.x, y: nucleotide.y }));
-    project.stems.forEach((stem) => {
+    placedStems.forEach((stem) => {
       const from = visibleByPos.get(stem.from);
       const to = visibleByPos.get(stem.to);
       if (!from || !to) {
@@ -510,6 +526,16 @@ export function RNACanvas({
           y: from.y + (to.y - from.y) * share,
         });
       });
+    });
+    // A number keeps off the tertiary pair lines as well: points along each line, a few pixels apart.
+    tertiaryLines.forEach(({ from, to }) => {
+      const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 9));
+      for (let step = 1; step < steps; step += 1) {
+        numberObstacles.push({
+          x: from.x + ((to.x - from.x) * step) / steps,
+          y: from.y + ((to.y - from.y) * step) / steps,
+        });
+      }
     });
     // Placed in 5'→3' order; each number then counts as taken space for the next ones.
     [...visibleByPos.values()]
@@ -567,12 +593,13 @@ export function RNACanvas({
     isBubble && bubblePositions
       ? buildBubbleLabelLayout(
           canvasNucleotides,
-          project.stems,
+          placedStems,
           bubblePositions,
           bubbleRadius,
           bubbleLabelText,
           undefined,
           terminalLabelBoxes,
+          tertiaryLines.map(({ from, to }) => [from, to] as const),
         )
       : null;
 
@@ -794,8 +821,51 @@ export function RNACanvas({
               ))}
             </g>
           ) : null}
+          {/* Pairs outside the drawn secondary structure: thin lines under the bases.
+              Solid for a cis Watson-Crick pair, dashed when a Hoogsteen or sugar edge takes part.
+              A G-U pair carries a filled dot and a non-canonical pair an open circle, as in a helix. */}
+          {tertiaryLines.map(({ stem, from, to }) => {
+            const isWatsonCrickEdge = stem.tertiary === "cWW";
+            const marker =
+              stem.pairStatus === "wobble" ? "filled" : stem.pairStatus === "custom" ? "open" : null;
+            const removeStem = (event: React.MouseEvent<SVGElement>) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onRemoveStem(stem);
+            };
+
+            return (
+              <g key={`tertiary-${stem.from}-${stem.to}`}>
+                <line
+                  {...trimLine(from, to, isBubble ? bubbleRadius + 2 : 11)}
+                  stroke={TERTIARY_PAIR_STROKE}
+                  strokeWidth={isWatsonCrickEdge ? "1.8" : "1.3"}
+                  strokeDasharray={isWatsonCrickEdge ? undefined : "5 4"}
+                  strokeLinecap="round"
+                  opacity="0.8"
+                  pointerEvents={mode === "edit-bonds" ? "visibleStroke" : "none"}
+                  onContextMenu={removeStem}
+                />
+                {marker ? (
+                  <circle
+                    cx={(from.x + to.x) / 2}
+                    cy={(from.y + to.y) / 2}
+                    r={marker === "filled" ? "3" : "3.4"}
+                    fill={marker === "filled" ? TERTIARY_PAIR_STROKE : theme.background}
+                    stroke={TERTIARY_PAIR_STROKE}
+                    strokeWidth={marker === "filled" ? "0" : "1.4"}
+                    pointerEvents={mode === "edit-bonds" ? "visible" : "none"}
+                    onContextMenu={removeStem}
+                  />
+                ) : null}
+              </g>
+            );
+          })}
           {project.settings.showStemLines &&
             project.stems.map((stem) => {
+              if (stem.tertiary) {
+                return null;
+              }
               const from = canvasNucleotides.find((nucleotide) => nucleotide.pos === stem.from);
               const to = canvasNucleotides.find((nucleotide) => nucleotide.pos === stem.to);
 

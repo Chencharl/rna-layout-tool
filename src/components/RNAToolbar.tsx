@@ -9,7 +9,8 @@ type ToggleKey =
   | "showOnlyModifiedPositions"
   | "showSprinzlOverlay"
   | "runSprinzlValidation"
-  | "showStemLines";
+  | "showStemLines"
+  | "showTertiaryPairs";
 
 type RNAToolbarProps = {
   project: RnaProject;
@@ -275,6 +276,19 @@ export function RNAToolbar({
             onChange={(event) => onToggleSetting("showStemLines", event.target.checked)}
           />
         </label>
+
+        {project.stems.some((stem) => stem.tertiary) ? (
+          <label className="switch-row" title="Pseudoknots, non-canonical pairs and contacts between distant bases, from the three-dimensional structure">
+            <span>Tertiary pairs</span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={project.settings.showTertiaryPairs !== false}
+              disabled={!project.settings.showStemLines}
+              onChange={(event) => onToggleSetting("showTertiaryPairs", event.target.checked)}
+            />
+          </label>
+        ) : null}
 
         <label className="switch-row">
           <span>Position numbers</span>

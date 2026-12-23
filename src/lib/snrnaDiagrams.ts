@@ -65,6 +65,12 @@ export type PublishedSnrnaDiagram = {
   sequence: string;
   structure: string;
   coordinates: ReadonlyArray<readonly [number, number]>;
+  /**
+   * Pairs of the three-dimensional structure that the nested structure above
+   * does not hold: position, position, Leontis-Westhof class. Only 18S rRNA
+   * has them (rrna18sDiagram.ts names the source).
+   */
+  structurePairs?: ReadonlyArray<readonly [number, number, string]>;
 };
 
 export const SNRNA_DIAGRAMS: ReadonlyArray<PublishedSnrnaDiagram> = [

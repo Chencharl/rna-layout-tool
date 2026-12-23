@@ -935,6 +935,7 @@ const {
   buildBubbleLabelLayout,
   formatBubbleModification,
   getBubbleRadius,
+  helixStems,
   isAnticodonNucleotide,
   spreadOverlappingBubbles,
 } = require(path.join(outDir, "bubbleStyle.js"));
@@ -2107,10 +2108,82 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const text = buildSnrnaLayout(diagram, sequence);
   const bubble = buildSnrnaLayout(diagram, sequence, DIAGRAM_BUBBLE_SPACING);
   assert.equal(text.warnings.length, 0);
-  assert.deepEqual(text.stems.map((stem) => `${stem.from}-${stem.to}`).sort(), [...templatePairs].sort(), "18S: pairs drawn are the template's");
-  assert.equal(text.stems.length, 470, "18S: 470 pairs");
-  assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, 58, "18S: 58 G-U pairs");
-  assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, "18S: every pair is Watson-Crick or G-U on the reference sequence");
+  // The helices of the drawing are the template's pairs; the pairs of the 3D structure come after them.
+  const helices = helixStems(text.stems);
+  assert.deepEqual(helices.map((stem) => `${stem.from}-${stem.to}`).sort(), [...templatePairs].sort(), "18S: helix pairs drawn are the template's");
+  assert.equal(helices.length, 470, "18S: 470 pairs");
+  assert.equal(helices.filter((stem) => stem.pairStatus === "wobble").length, 58, "18S: 58 G-U pairs");
+  assert.equal(helices.filter((stem) => stem.pairStatus === "custom").length, 0, "18S: every pair is Watson-Crick or G-U on the reference sequence");
+  assert.deepEqual(text.stems.slice(0, 470), helices, "18S: helix pairs come first");
+
+  // Pairs of the three-dimensional structure that the template does not hold.
+  const structurePairs = diagram.structurePairs;
+  const tertiary = text.stems.filter((stem) => stem.tertiary);
+  assert.equal(structurePairs.length, 163, "18S: 163 pairs of the 3D structure beside the template's");
+  assert.equal(text.stems.length, 470 + 163);
+  assert.deepEqual(
+    tertiary.map((stem) => [stem.from, stem.to, stem.tertiary]),
+    structurePairs.map((pair) => [...pair]),
+    "18S: every structure pair is drawn, with its class",
+  );
+  // Only a cis Watson-Crick pair says whether it is Watson-Crick, G-U or non-canonical.
+  assert.ok(tertiary.every((stem) => (stem.tertiary === "cWW") === (stem.pairStatus !== undefined)), "18S: only cis Watson-Crick pairs carry a pair kind");
+  assert.equal(tertiary.filter((stem) => stem.pairStatus === "normal").length, 22, "18S: 22 further Watson-Crick pairs");
+  assert.equal(tertiary.filter((stem) => stem.pairStatus === "wobble").length, 3, "18S: 3 further G-U pairs");
+  assert.equal(tertiary.filter((stem) => stem.pairStatus === "custom").length, 25, "18S: 25 non-canonical cis Watson-Crick pairs");
+  assert.equal(tertiary.find((stem) => stem.from === 10 && stem.to === 1201).pairStatus, "wobble");
+  assert.equal(tertiary.find((stem) => stem.from === 939 && stem.to === 1003).pairStatus, "custom");
+  const pairKeys = new Set();
+  const crossesHelix = (from, to) =>
+    helices.some((stem) => (stem.from < from && from < stem.to && stem.to < to) || (from < stem.from && stem.from < to && to < stem.to));
+  structurePairs.forEach(([from, to, pairClass]) => {
+    assert.ok(Number.isInteger(from) && Number.isInteger(to) && from >= 1 && from < to && to <= 1869, `18S: pair ${from}-${to} is in range`);
+    assert.match(pairClass, /^[ct][WHS][WHS]$/, `18S: pair ${from}-${to} has a Leontis-Westhof class`);
+    assert.ok(!templatePairs.includes(`${from}-${to}`), `18S: pair ${from}-${to} is not a template pair`);
+    assert.ok(!pairKeys.has(`${from}-${to}`), `18S: pair ${from}-${to} is listed once`);
+    pairKeys.add(`${from}-${to}`);
+  });
+  for (let index = 1; index < structurePairs.length; index += 1) {
+    const [previous, current] = [structurePairs[index - 1], structurePairs[index]];
+    assert.ok(previous[0] < current[0] || (previous[0] === current[0] && previous[1] < current[1]), "18S: structure pairs are in order");
+  }
+  // The central pseudoknot (helix 2): three Watson-Crick pairs and G10-U1201, all crossing the helices.
+  [[10, 1201, "GU"], [12, 1199, "UA"], [13, 1198, "CG"], [14, 1197, "CG"]].forEach(([from, to, bases]) => {
+    const pair = structurePairs.find((entry) => entry[0] === from && entry[1] === to);
+    assert.ok(pair && pair[2] === "cWW", `18S: central pseudoknot pair ${from}-${to}`);
+    assert.equal(diagram.sequence[from - 1] + diagram.sequence[to - 1], bases, `18S: bases of pair ${from}-${to}`);
+    assert.ok(crossesHelix(from, to), `18S: pair ${from}-${to} crosses the nested helices`);
+  });
+  const watsonCrickEdge = structurePairs.filter((pair) => pair[2] === "cWW");
+  const canonical = new Set(["AU", "UA", "GC", "CG", "GU", "UG"]);
+  const basesOf = ([from, to]) => diagram.sequence[from - 1] + diagram.sequence[to - 1];
+  assert.equal(watsonCrickEdge.length, 50, "18S: 50 cis Watson-Crick pairs outside the template");
+  assert.equal(watsonCrickEdge.filter((pair) => crossesHelix(pair[0], pair[1])).length, 18, "18S: 18 of them cross the helices");
+  assert.ok(
+    watsonCrickEdge.filter((pair) => crossesHelix(pair[0], pair[1])).every((pair) => canonical.has(basesOf(pair))),
+    "18S: the crossing pairs are Watson-Crick or G-U",
+  );
+  assert.equal(
+    watsonCrickEdge.filter((pair) => !crossesHelix(pair[0], pair[1]) && !canonical.has(basesOf(pair))).length,
+    25,
+    "18S: 25 non-canonical pairs inside helices",
+  );
+  assert.equal(structurePairs.length - watsonCrickEdge.length, 113, "18S: 113 pairs on a Hoogsteen or sugar edge");
+  // The long-range helix between the 5' and central domains (expansion segments 3 and 6).
+  [229, 231, 232, 233, 234, 235, 236].forEach((from) => {
+    assert.ok(pairKeys.has(`${from}-${1128 - from}`), `18S: pair ${from}-${1128 - from} of the long-range helix`);
+  });
+  // No other preset has such pairs, and none of them changes where a base is drawn.
+  SNRNA_DIAGRAMS.forEach((entry) => {
+    assert.equal(entry.structurePairs, undefined, `${entry.label}: no structure pairs`);
+    assert.ok(buildSnrnaLayout(entry, entry.sequence.split("")).stems.every((stem) => !stem.tertiary));
+  });
+  const withoutPairs = buildSnrnaLayout({ ...diagram, structurePairs: undefined }, sequence, DIAGRAM_BUBBLE_SPACING);
+  assert.deepEqual(bubble.nucleotides, withoutPairs.nucleotides, "18S: structure pairs move no base");
+  assert.equal(bubble.recommendedCanvasWidth, withoutPairs.recommendedCanvasWidth);
+  assert.equal(bubble.recommendedCanvasHeight, withoutPairs.recommendedCanvasHeight);
+  assert.deepEqual(helixStems(bubble.stems), withoutPairs.stems);
+  assert.equal(helixStems(withoutPairs.stems), withoutPairs.stems, "helixStems: a list without such pairs is returned as it is");
   assert.match(diagram.structure, /^[.()]+$/, "18S: only nested pairs");
   assert.equal(text.nucleotides.map((node) => node.base).join(""), diagram.sequence);
   assert.equal(text.nucleotides.filter((node) => node.positionLabel).length, 188, "18S: ticks at 1, every tenth and the last position");
@@ -2126,10 +2199,13 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   });
 
   // Bubble style: a readable circle per base, none overlapping, and no base far from its place.
-  const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+  // As on the canvas, only the helix pairs size and hold the bubbles.
+  const bubbleHelices = helixStems(bubble.stems);
+  const radius = getBubbleRadius(bubble.nucleotides, bubbleHelices);
   assert.ok(radius >= 12, `18S: bubble radius ${radius.toFixed(1)} is readable`);
+  assert.equal(radius, getBubbleRadius(withoutPairs.nucleotides, withoutPairs.stems), "18S: structure pairs leave the bubble size alone");
   const started = Date.now();
-  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubbleHelices, radius);
   const elapsed = Date.now() - started;
   assert.ok(elapsed < 4000, `18S: bubbles are placed in ${elapsed} ms`);
   const drawn = bubble.nucleotides.map((node) => spread.get(node.pos));
@@ -2146,7 +2222,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     const moved = Math.hypot(node.x - drawn[index].x, node.y - drawn[index].y);
     assert.ok(moved <= DIAGRAM_BUBBLE_SPACING, `18S: base ${node.pos} is drawn ${moved.toFixed(1)} px from its published place`);
   });
-  bubble.stems.forEach((stem) => {
+  bubbleHelices.forEach((stem) => {
     [stem.from, stem.to].forEach((pos) => {
       const node = bubble.nucleotides[pos - 1];
       const point = spread.get(pos);
@@ -2199,7 +2275,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const eighteen = PUBLISHED_DIAGRAMS.find((diagram) => diagram.id === "rrna_18s_secondary_structure");
   const part = buildSnrnaLayout(eighteen, eighteen.sequence.split(""), 22);
   const nodes = part.nucleotides.slice(0, 420);
-  const stems = part.stems.filter((stem) => stem.from <= 420 && stem.to <= 420);
+  const stems = helixStems(part.stems).filter((stem) => stem.from <= 420 && stem.to <= 420);
   assert.ok(same("18S positions 1-420", nodes, stems, 14) >= 100, "18S positions 1-420: the comparison moves many bases");
   // Scattered points with no pairs: every base may move, and some start on top of each other.
   let seed = 7;
