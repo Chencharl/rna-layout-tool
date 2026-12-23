@@ -351,7 +351,7 @@ Two figure styles are available. A new figure starts in `Bubble`.
 
 - `Letter`: no circles. Each base is a plain letter, with clean pairing lines.
 
-Position numbers follow one rule in every preset and both styles: nothing is numbered until a switch asks for it. `Position numbers` numbers every position of a tRNA and, on the rRNA, snRNA and snoRNA presets, position 1, every tenth position and the last one. `Numbers on modified positions` adds the number of each modified position. The preset figures in this guide were exported with `Position numbers` on, the tRNA figures with `Numbers on modified positions` on.
+Position numbers follow one rule in every preset and both styles: nothing is numbered until a switch asks for it. `Position numbers` numbers every position of a tRNA and, on the rRNA, snRNA and snoRNA presets, position 1, every tenth position and the last one. `Numbers on modified positions` adds the number of each modified position. The display settings list only the controls that change the current figure: `Pair lines` needs a figure with pairs, `Numbers on modified positions` a figure with a modified residue (it is greyed out while `Position numbers` is on, which numbers them already), and `Base size` the Letter style, since a bubble sets the size of its own letter. The preset figures in this guide were exported with `Position numbers` on, the tRNA figures with `Numbers on modified positions` on.
 
 ![Yeast tRNA-Phe in the Bubble theme](trna-phe-bubble.svg)
 

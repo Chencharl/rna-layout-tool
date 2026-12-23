@@ -7,8 +7,6 @@ import type { RnaProject, RnaTemplate } from "@/lib/types";
 type ToggleKey =
   | "showPositionNumbers"
   | "showOnlyModifiedPositions"
-  | "showSprinzlOverlay"
-  | "runSprinzlValidation"
   | "showStemLines"
   | "showTertiaryPairs";
 
@@ -68,6 +66,10 @@ export function RNAToolbar({
   const isTrnaCloverleaf = project.templateId === "trna_classic";
   const warnings = project.mappingWarnings ?? [];
   const [mtWithModifications, setMtWithModifications] = useState(true);
+  // A control is shown only where it changes the figure.
+  const hasPairs = project.stems.length > 0;
+  const hasModifiedResidues = project.nucleotides.some((nucleotide) => nucleotide.modification);
+  const isBubble = project.settings.theme === "bubble";
 
   return (
     <aside className="sidebar sidebar-left" aria-label="Structure and display settings">
@@ -249,15 +251,17 @@ export function RNAToolbar({
           </div>
         </div>
 
-        <label className="switch-row">
-          <span>Pair lines</span>
-          <input
-            type="checkbox"
-            className="switch"
-            checked={project.settings.showStemLines}
-            onChange={(event) => onToggleSetting("showStemLines", event.target.checked)}
-          />
-        </label>
+        {hasPairs ? (
+          <label className="switch-row">
+            <span>Pair lines</span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={project.settings.showStemLines}
+              onChange={(event) => onToggleSetting("showStemLines", event.target.checked)}
+            />
+          </label>
+        ) : null}
 
         {project.stems.some((stem) => stem.tertiary) ? (
           <label className="switch-row" title="Pairs of the three-dimensional structure beside the helices: the pseudoknot, non-canonical pairs, and partner strands for helices between distant parts">
@@ -282,43 +286,48 @@ export function RNAToolbar({
           />
         </label>
 
-        <label className="switch-row">
-          <span>Numbers on modified positions</span>
-          <input
-            type="checkbox"
-            className="switch"
-            checked={Boolean(project.settings.showOnlyModifiedPositions)}
-            onChange={(event) =>
-              onToggleSetting("showOnlyModifiedPositions", event.target.checked)
+        {hasModifiedResidues ? (
+          <label
+            className="switch-row"
+            title={
+              project.settings.showPositionNumbers
+                ? "Position numbers already numbers the modified positions"
+                : undefined
             }
-          />
-        </label>
+          >
+            <span>Numbers on modified positions</span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={
+                project.settings.showPositionNumbers ||
+                Boolean(project.settings.showOnlyModifiedPositions)
+              }
+              disabled={project.settings.showPositionNumbers}
+              onChange={(event) =>
+                onToggleSetting("showOnlyModifiedPositions", event.target.checked)
+              }
+            />
+          </label>
+        ) : null}
 
-        <label className="switch-row">
-          <span>Empty reference positions</span>
-          <input
-            type="checkbox"
-            className="switch"
-            checked={Boolean(project.settings.showSprinzlOverlay)}
-            onChange={(event) => onToggleSetting("showSprinzlOverlay", event.target.checked)}
-          />
-        </label>
-
-        <label className="field slider-field">
-          <span className="field-label-row">
-            Base size
-            <span className="count">{project.settings.nucleotideFontSize}</span>
-          </span>
-          <input
-            type="range"
-            min="12"
-            max="30"
-            value={project.settings.nucleotideFontSize}
-            onChange={(event) =>
-              onFontSettingChange("nucleotideFontSize", Number(event.target.value))
-            }
-          />
-        </label>
+        {isBubble ? null : (
+          <label className="field slider-field">
+            <span className="field-label-row">
+              Base size
+              <span className="count">{project.settings.nucleotideFontSize}</span>
+            </span>
+            <input
+              type="range"
+              min="12"
+              max="30"
+              value={project.settings.nucleotideFontSize}
+              onChange={(event) =>
+                onFontSettingChange("nucleotideFontSize", Number(event.target.value))
+              }
+            />
+          </label>
+        )}
 
         <label className="field slider-field">
           <span className="field-label-row">
