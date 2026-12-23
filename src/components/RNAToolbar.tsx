@@ -26,7 +26,6 @@ type RNAToolbarProps = {
   /** Human mitochondrial tRNA that the sequence on the canvas is, if it is one. */
   mtReference: MtTrnaReference | null;
   onTemplateChange: (value: string) => void;
-  onMoleculeTypeChange: (value: RnaProject["moleculeType"]) => void;
   onSequenceChange: (value: string) => void;
   onLoadReferenceSequence: () => void;
   onSecondaryStructureChange: (value: string) => void;
@@ -55,7 +54,6 @@ export function RNAToolbar({
   suggestedTemplate,
   mtReference,
   onTemplateChange,
-  onMoleculeTypeChange,
   onSequenceChange,
   onLoadReferenceSequence,
   onSecondaryStructureChange,
@@ -90,22 +88,6 @@ export function RNAToolbar({
                   {template.name}
                 </option>
               ))}
-            </select>
-          </label>
-
-          <label className="field full-span">
-            <span>Molecule type</span>
-            <select
-              value={project.moleculeType}
-              onChange={(event) =>
-                onMoleculeTypeChange(event.target.value as RnaProject["moleculeType"])
-              }
-            >
-              <option value="tRNA">tRNA</option>
-              <option value="mRNA">mRNA</option>
-              <option value="rRNA">rRNA</option>
-              <option value="snRNA">snRNA / snoRNA</option>
-              <option value="custom">Custom</option>
             </select>
           </label>
         </div>

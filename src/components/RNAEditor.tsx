@@ -716,9 +716,6 @@ export function RNAEditor() {
           suggestedTemplate={suggestedTemplate}
           mtReference={mtReference}
           onTemplateChange={handleTemplateChange}
-          onMoleculeTypeChange={(value) =>
-            dispatch({ type: "update_molecule_type", moleculeType: value })
-          }
           onSequenceChange={handleSequenceChange}
           onLoadReferenceSequence={() => {
             if (referenceSequence) {
