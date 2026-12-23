@@ -13,8 +13,10 @@ export type DiagramPoint = { x: number; y: number };
 
 /** Distance between neighbouring bases for the text themes. */
 export const DIAGRAM_TEXT_SPACING = 22;
-/** Distance between neighbouring bases in the Bubble theme: room for one circle per base. */
-export const DIAGRAM_BUBBLE_SPACING = 30;
+/** Distance between neighbouring bases in the Bubble theme: room for one circle per base, with air between circles. */
+export const DIAGRAM_BUBBLE_SPACING = 32;
+/** Free space kept between two circles of a published diagram in the Bubble theme. */
+export const DIAGRAM_BUBBLE_GAP = 5;
 /** Free space kept around the figure. */
 export const DIAGRAM_MARGIN = 70;
 

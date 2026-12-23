@@ -1035,10 +1035,12 @@ assert.ok(BUBBLE_GAP > 0, "bubbles keep a visible gap");
 // --- Bubble theme on rRNA presets: the published drawing, drawn larger -------
 const { buildRrna5_8sLayout } = require(path.join(outDir, "rrna5_8s.js"));
 const {
+  DIAGRAM_BUBBLE_GAP,
   DIAGRAM_BUBBLE_SPACING,
   DIAGRAM_TEXT_SPACING,
   diagramStep,
 } = require(path.join(outDir, "publishedDiagram.js"));
+const { EVEN_LOOP_MAX_SHIFT_STEPS } = require(path.join(outDir, "evenLoops.js"));
 const { RRNA_5S_PUBLISHED_COORDINATES } = require(path.join(outDir, "rrna5sDiagram.js"));
 const { RRNA_5_8S_PUBLISHED_COORDINATES } = require(path.join(outDir, "rrna5_8sDiagram.js"));
 
@@ -1052,7 +1054,7 @@ assert.equal(human5S.length, 120, "human 5S reference is 120 nt");
   ["5.8S", buildRrna5_8sLayout(human5_8S.split(""), DIAGRAM_BUBBLE_SPACING)],
 ].forEach(([name, layout]) => {
   const nodes = layout.nucleotides;
-  const radius = getBubbleRadius(nodes, layout.stems);
+  const radius = getBubbleRadius(nodes, layout.stems, DIAGRAM_BUBBLE_GAP);
   assert.ok(radius >= 12, `${name}: the Bubble size leaves room for readable bubbles (radius ${radius})`);
   nodes.forEach((node) => {
     assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y), `${name}: finite coordinates`);
@@ -1070,13 +1072,13 @@ assert.equal(human5S.length, 120, "human 5S reference is 120 nt");
     }
   }
   // Unpaired bases may sit a little closer in the drawing; the canvas nudges them apart for display.
-  const shown = spreadOverlappingBubbles(nodes, layout.stems, radius);
+  const shown = spreadOverlappingBubbles(nodes, layout.stems, radius, DIAGRAM_BUBBLE_GAP);
   for (let left = 0; left < nodes.length; left += 1) {
     for (let right = left + 1; right < nodes.length; right += 1) {
       const a = shown.get(nodes[left].pos);
       const b = shown.get(nodes[right].pos);
       const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      assert.ok(distance >= radius * 2, `${name}: bubbles ${nodes[left].pos} and ${nodes[right].pos} overlap on the canvas`);
+      assert.ok(distance >= radius * 2 + DIAGRAM_BUBBLE_GAP - 0.6, `${name}: bubbles ${nodes[left].pos} and ${nodes[right].pos} have no air between them (${distance.toFixed(1)})`);
       const stored = Math.hypot(nodes[left].x - nodes[right].x, nodes[left].y - nodes[right].y);
       assert.ok(stored >= DIAGRAM_BUBBLE_SPACING * 0.8, `${name}: positions ${nodes[left].pos} and ${nodes[right].pos} are ${stored.toFixed(1)} apart`);
     }
@@ -1538,6 +1540,50 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.ok(off <= 1.5, `${name}: position ${index + 1} is ${off.toFixed(1)} px away from the published drawing`);
   }
 }
+// In the Bubble style a crowded unpaired run is drawn as one even arc between the
+// paired bases at its ends. Every other base is where the published drawing has it.
+function assertIsPublishedBubbleDrawing(name, layout, published, spacing) {
+  const nodes = layout.nucleotides;
+  const factor = spacing / diagramStep(published);
+  const expected = published.map(([x, y]) => ({
+    x: nodes[0].x + (x - published[0][0]) * factor,
+    y: nodes[0].y + (y - published[0][1]) * factor,
+  }));
+  const paired = new Set(layout.stems.filter((stem) => !stem.tertiary).flatMap((stem) => [stem.from, stem.to]));
+  const evened = new Set();
+  layout.evenRuns.forEach(([first, last]) => {
+    assert.ok(first >= 2 && last <= nodes.length - 1 && first <= last, `${name}: run ${first}-${last} lies inside the molecule`);
+    assert.ok(paired.has(first - 1) && paired.has(last + 1), `${name}: run ${first}-${last} ends at paired bases`);
+    const along = { x: expected[last].x - expected[first - 2].x, y: expected[last].y - expected[first - 2].y };
+    const side = (point) => along.x * (point.y - expected[first - 2].y) - along.y * (point.x - expected[first - 2].x);
+    let publishedSide = 0;
+    let drawnSide = 0;
+    const steps = [];
+    for (let pos = first; pos <= last; pos += 1) {
+      assert.ok(!paired.has(pos), `${name}: position ${pos} of an even run is unpaired`);
+      assert.ok(!evened.has(pos), `${name}: position ${pos} is in one run`);
+      evened.add(pos);
+      const off = Math.hypot(nodes[pos - 1].x - expected[pos - 1].x, nodes[pos - 1].y - expected[pos - 1].y);
+      assert.ok(off <= spacing * EVEN_LOOP_MAX_SHIFT_STEPS + 1.5, `${name}: position ${pos} is ${off.toFixed(1)} px from its published place`);
+      publishedSide += side(expected[pos - 1]);
+      drawnSide += side(nodes[pos - 1]);
+    }
+    for (let pos = first - 1; pos <= last; pos += 1) {
+      steps.push(Math.hypot(nodes[pos].x - nodes[pos - 1].x, nodes[pos].y - nodes[pos - 1].y));
+    }
+    assert.ok(Math.max(...steps) - Math.min(...steps) <= 3, `${name}: run ${first}-${last} is evenly spaced (${steps.map((step) => step.toFixed(1)).join(", ")})`);
+    assert.ok(Math.max(...steps) <= spacing + 1.5, `${name}: run ${first}-${last} has steps of at most one backbone step`);
+    assert.ok(publishedSide * drawnSide > 0 || Math.abs(publishedSide) < 1, `${name}: run ${first}-${last} is on the side of the published drawing`);
+  });
+  nodes.forEach((node, index) => {
+    if (evened.has(index + 1)) {
+      return;
+    }
+    const off = Math.hypot(node.x - expected[index].x, node.y - expected[index].y);
+    assert.ok(off <= 1.5, `${name}: position ${index + 1} is ${off.toFixed(1)} px away from the published drawing`);
+  });
+  return evened.size;
+}
 {
   assert.equal(RRNA_5S_PUBLISHED_COORDINATES.length, 120, "published 5S drawing has 120 positions");
   assert.equal(RRNA_5_8S_PUBLISHED_COORDINATES.length, 153, "published 5.8S drawing has 153 positions");
@@ -1714,7 +1760,8 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
 
     // Every base sits where the published drawing puts it, in both sizes.
     assertIsPublishedDrawing(`${diagram.label} text themes`, text.nucleotides, diagram.coordinates, SNRNA_TEXT_SPACING);
-    assertIsPublishedDrawing(`${diagram.label} Bubble theme`, bubble.nucleotides, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+    assert.deepEqual(text.evenRuns, [], `${diagram.label}: the Letter size is the published drawing as it is`);
+    assertIsPublishedBubbleDrawing(`${diagram.label} Bubble theme`, bubble, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
 
     [
       ["text", text, 10],
@@ -1727,14 +1774,14 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     });
 
     // Bubble theme: one readable circle per base, and none overlapping once drawn.
-    const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+    const radius = getBubbleRadius(bubble.nucleotides, bubble.stems, DIAGRAM_BUBBLE_GAP);
     assert.ok(radius >= 12, `${diagram.label}: bubble radius ${radius.toFixed(1)} is readable`);
-    const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+    const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius, DIAGRAM_BUBBLE_GAP);
     const drawn = bubble.nucleotides.map((node) => spread.get(node.pos));
     for (let left = 0; left < drawn.length; left += 1) {
       for (let right = left + 1; right < drawn.length; right += 1) {
         const distance = Math.hypot(drawn[left].x - drawn[right].x, drawn[left].y - drawn[right].y);
-        assert.ok(distance >= radius * 2, `${diagram.label}: bubbles ${left + 1} and ${right + 1} overlap on the canvas`);
+        assert.ok(distance >= radius * 2 + DIAGRAM_BUBBLE_GAP - 0.6, `${diagram.label}: bubbles ${left + 1} and ${right + 1} have no air between them (${distance.toFixed(1)})`);
       }
     }
     // Nudged bases stay close to their published place.
@@ -2176,9 +2223,22 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     assert.ok(buildSnrnaLayout(entry, entry.sequence.split("")).stems.every((stem) => !stem.tertiary));
   });
   const withoutPairs = buildSnrnaLayout({ ...diagram, structurePairs: undefined }, sequence, DIAGRAM_BUBBLE_SPACING);
-  assert.deepEqual(bubble.nucleotides, withoutPairs.nucleotides, "18S: structure pairs move no base");
-  assert.equal(bubble.recommendedCanvasWidth, withoutPairs.recommendedCanvasWidth);
-  assert.equal(bubble.recommendedCanvasHeight, withoutPairs.recommendedCanvasHeight);
+  // Structure pairs place no base. They can only keep an unpaired run at its published
+  // positions, or on a tighter arc, where the even arc would take the room of a mark.
+  {
+    const inRuns = (layout) => new Set(layout.evenRuns.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, k) => first + k)));
+    const [withMarks, without] = [inRuns(bubble), inRuns(withoutPairs)];
+    assert.ok([...withMarks].every((pos) => without.has(pos)), "18S: structure pairs add no even arc");
+    const shiftX = bubble.nucleotides[0].x - withoutPairs.nucleotides[0].x;
+    const shiftY = bubble.nucleotides[0].y - withoutPairs.nucleotides[0].y;
+    bubble.nucleotides.forEach((node, index) => {
+      if (without.has(node.pos)) return;
+      const other = withoutPairs.nucleotides[index];
+      assert.ok(Math.abs(node.x - other.x - shiftX) <= 1 && Math.abs(node.y - other.y - shiftY) <= 1, `18S: structure pairs move base ${node.pos}`);
+    });
+    const textWithout = buildSnrnaLayout({ ...diagram, structurePairs: undefined }, sequence);
+    assert.deepEqual(text.nucleotides, textWithout.nucleotides, "18S Letter: structure pairs move no base");
+  }
   assert.deepEqual(helixStems(bubble.stems), withoutPairs.stems);
   assert.equal(helixStems(withoutPairs.stems), withoutPairs.stems, "helixStems: a list without such pairs is returned as it is");
 
@@ -2258,8 +2318,8 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     "1085-1861",
   ]);
   // Partner strands, in the Bubble figure as drawn (bases spread) and in the Letter figure.
-  const strandRadius = getBubbleRadius(bubble.nucleotides, helixStems(bubble.stems));
-  const strandSpread = spreadOverlappingBubbles(bubble.nucleotides, helixStems(bubble.stems), strandRadius);
+  const strandRadius = getBubbleRadius(bubble.nucleotides, helixStems(bubble.stems), DIAGRAM_BUBBLE_GAP);
+  const strandSpread = spreadOverlappingBubbles(bubble.nucleotides, helixStems(bubble.stems), strandRadius, DIAGRAM_BUBBLE_GAP);
   const drawnBubble = bubble.nucleotides.map((node) => ({ ...node, ...strandSpread.get(node.pos) }));
   [
     ["Bubble", drawnBubble, bubble.stems, strandRadius, strandRadius * 0.7],
@@ -2318,7 +2378,9 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(text.nucleotides.filter((node) => node.positionLabel).length, 188, "18S: ticks at 1, every tenth and the last position");
 
   assertIsPublishedDrawing("18S Letter style", text.nucleotides, diagram.coordinates, SNRNA_TEXT_SPACING);
-  assertIsPublishedDrawing("18S Bubble style", bubble.nucleotides, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+  assert.deepEqual(text.evenRuns, [], "18S: the Letter size is the published drawing as it is");
+  const evened18 = assertIsPublishedBubbleDrawing("18S Bubble style", bubble, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+  assert.deepEqual([bubble.evenRuns.length, evened18], [79, 263], "18S: 79 crowded runs, 263 bases, are drawn as even arcs");
   [text, bubble].forEach((layout) => {
     const xs = layout.nucleotides.map((node) => node.x);
     const ys = layout.nucleotides.map((node) => node.y);
@@ -2330,11 +2392,11 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   // Bubble style: a readable circle per base, none overlapping, and no base far from its place.
   // As on the canvas, only the helix pairs size and hold the bubbles.
   const bubbleHelices = helixStems(bubble.stems);
-  const radius = getBubbleRadius(bubble.nucleotides, bubbleHelices);
+  const radius = getBubbleRadius(bubble.nucleotides, bubbleHelices, DIAGRAM_BUBBLE_GAP);
   assert.ok(radius >= 12, `18S: bubble radius ${radius.toFixed(1)} is readable`);
-  assert.equal(radius, getBubbleRadius(withoutPairs.nucleotides, withoutPairs.stems), "18S: structure pairs leave the bubble size alone");
+  assert.equal(radius, getBubbleRadius(withoutPairs.nucleotides, withoutPairs.stems, DIAGRAM_BUBBLE_GAP), "18S: structure pairs leave the bubble size alone");
   const started = Date.now();
-  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubbleHelices, radius);
+  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubbleHelices, radius, DIAGRAM_BUBBLE_GAP);
   const elapsed = Date.now() - started;
   assert.ok(elapsed < 4000, `18S: bubbles are placed in ${elapsed} ms`);
   const drawn = bubble.nucleotides.map((node) => spread.get(node.pos));
@@ -2342,8 +2404,8 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
     for (let right = left + 1; right < drawn.length; right += 1) {
       const dx = drawn[left].x - drawn[right].x;
       const dy = drawn[left].y - drawn[right].y;
-      if (Math.abs(dx) < radius * 2 && Math.abs(dy) < radius * 2) {
-        assert.ok(Math.hypot(dx, dy) >= radius * 2, `18S: bubbles ${left + 1} and ${right + 1} overlap on the canvas`);
+      if (Math.abs(dx) < radius * 2 + DIAGRAM_BUBBLE_GAP && Math.abs(dy) < radius * 2 + DIAGRAM_BUBBLE_GAP) {
+        assert.ok(Math.hypot(dx, dy) >= radius * 2 + DIAGRAM_BUBBLE_GAP - 0.6, `18S: bubbles ${left + 1} and ${right + 1} have no air between them`);
       }
     }
   }
@@ -2492,19 +2554,23 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.deepEqual(findStrandJumps([[0, 0], [1, 0], [30, 0], [31, 0]], 1, (index) => index !== 1), [], "two chains are not joined by a jump");
   assert.deepEqual(findStrandJumps([[0, 0], [12, 0]], 1), [], "twelve steps is not yet a jump");
 
-  // Bubble style: a readable circle per base, none overlapping, and no base far from its place.
-  const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+  // Bubble style: paired bases and uncrowded runs at their published places, crowded runs on even arcs.
+  assert.deepEqual(text.evenRuns, [], "28S: the Letter size is the published drawing as it is");
+  const evened28 = assertIsPublishedBubbleDrawing("28S Bubble style", bubble, diagram.coordinates, DIAGRAM_BUBBLE_SPACING);
+  assert.deepEqual([bubble.evenRuns.length, evened28], [196, 430], "28S: 196 crowded runs, 430 bases, are drawn as even arcs");
+  // A readable circle per base, none overlapping, and no base far from its place.
+  const radius = getBubbleRadius(bubble.nucleotides, bubble.stems, DIAGRAM_BUBBLE_GAP);
   assert.ok(radius >= 12, `28S: bubble radius ${radius.toFixed(1)} is readable`);
   const started = Date.now();
-  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius, DIAGRAM_BUBBLE_GAP);
   const elapsed = Date.now() - started;
   assert.ok(elapsed < 6000, `28S: bubbles are placed in ${elapsed} ms`);
   const drawn = bubble.nucleotides.map((node) => ({ ...node, ...spread.get(node.pos) }));
   const byColumn = [...drawn].sort((left, right) => left.x - right.x);
   for (let left = 0; left < byColumn.length; left += 1) {
-    for (let right = left + 1; right < byColumn.length && byColumn[right].x - byColumn[left].x < radius * 2; right += 1) {
+    for (let right = left + 1; right < byColumn.length && byColumn[right].x - byColumn[left].x < radius * 2 + DIAGRAM_BUBBLE_GAP; right += 1) {
       const distance = Math.hypot(byColumn[left].x - byColumn[right].x, byColumn[left].y - byColumn[right].y);
-      assert.ok(distance >= radius * 2, `28S: bubbles ${byColumn[left].pos} and ${byColumn[right].pos} overlap on the canvas`);
+      assert.ok(distance >= radius * 2 + DIAGRAM_BUBBLE_GAP - 0.6, `28S: bubbles ${byColumn[left].pos} and ${byColumn[right].pos} have no air between them (${distance.toFixed(1)})`);
     }
   }
   bubble.nucleotides.forEach((node, index) => {
@@ -2592,6 +2658,57 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.match(neither.warnings[0], /5\.8S \(157 nt\) followed by 28S \(5,070 nt\)/);
   assert.ok(neither.nucleotides.every((node) => node.status === "inferred" && node.sequenceIndex === undefined));
   assert.equal(neither.nucleotides.map((node) => node.base).join(""), diagram.sequence);
+}
+
+// --- Even arcs for crowded unpaired runs (Bubble style of the published diagrams) ---
+{
+  const { arcBetween, closestDistance, evenCrowdedRuns } = require(path.join(outDir, "evenLoops.js"));
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // An arc: every chord the same, from one end to the other, on the side asked for.
+  [[1, 30, 20], [2, 30, 55.6], [7, 32, 75], [12, 30, 40]].forEach(([count, chord, span]) => {
+    [1, -1].forEach((side) => {
+      const from = { x: 10, y: 5 };
+      const to = { x: 10 + span, y: 5 };
+      const arc = arcBetween(from, to, count, chord, side);
+      assert.equal(arc.length, count);
+      const line = [from, ...arc, to];
+      line.slice(1).forEach((point, index) => {
+        assert.ok(Math.abs(far(point, line[index]) - chord) < 1e-6, `arc of ${count}: chord ${index} is ${far(point, line[index]).toFixed(3)}`);
+      });
+      // On screen y grows downward: side 1 is to the left of the direction of travel, which is down here.
+      assert.ok(arc.every((point) => (point.y - 5) * side > 0), `arc of ${count} lies on side ${side}`);
+    });
+  });
+  assert.equal(arcBetween({ x: 0, y: 0 }, { x: 60, y: 0 }, 1, 30, 1), null, "two ends two steps apart leave no room for an arc of one");
+  assert.equal(arcBetween({ x: 0, y: 0 }, { x: 0, y: 0 }, 2, 30, 1), null);
+  assert.equal(closestDistance([{ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 100, y: 0 }, { x: 1, y: 0 }], [true, true, true, false]), 5);
+  assert.equal(closestDistance([{ x: 0, y: 0 }], [true]), Infinity);
+
+  // A helix with a bulge drawn too close to the strand: the bulge becomes the tip of an even triangle.
+  const helix = [
+    { x: 0, y: 0 }, { x: 0, y: 30 }, { x: 8, y: 45 }, { x: 0, y: 60 }, { x: 0, y: 90 },
+    { x: 70, y: 90 }, { x: 70, y: 60 }, { x: 70, y: 30 }, { x: 70, y: 0 },
+  ];
+  const helixPaired = [true, true, false, true, true, true, true, true, true];
+  const evened = evenCrowdedRuns(helix, helixPaired, 30, 28);
+  assert.deepEqual(evened.redrawn, [[2, 2]]);
+  assert.ok(Math.abs(far(evened.points[2], helix[1]) - 30) < 1e-6 && Math.abs(far(evened.points[2], helix[3]) - 30) < 1e-6, "the bulge is one step from both neighbours");
+  assert.ok(evened.points[2].x > 8, "the bulge stays on the side the drawing has it on");
+  helix.forEach((point, index) => {
+    if (index !== 2) assert.deepEqual(evened.points[index], point, `paired base ${index} is not moved`);
+  });
+  assert.deepEqual(helix[2], { x: 8, y: 45 }, "the input is not changed");
+  // Not crowded: nothing is drawn again.
+  const roomy = helix.map((point, index) => (index === 2 ? { x: 26, y: 45 } : point));
+  assert.deepEqual(evenCrowdedRuns(roomy, helixPaired, 30, 28), { points: roomy, redrawn: [] });
+  // A broken strand, or a run at the end of the molecule, keeps its positions.
+  assert.deepEqual(evenCrowdedRuns(helix, helixPaired, 30, 28, (index) => index !== 2).redrawn, []);
+  assert.deepEqual(evenCrowdedRuns(helix.slice(2), helixPaired.slice(2), 30, 28).redrawn, []);
+  // An arc that would run into another base is not drawn, and neither is one the figure turns down.
+  const blocked = [...helix, { x: 27, y: 45 }];
+  assert.deepEqual(evenCrowdedRuns(blocked, [...helixPaired, true], 30, 28).redrawn, []);
+  assert.deepEqual(evenCrowdedRuns(helix, helixPaired, 30, 28, undefined, () => false).redrawn, []);
 }
 
 // --- Bubbles are spread the same way with and without the neighbour grid ------

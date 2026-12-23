@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  BUBBLE_GAP,
   BUBBLE_LABEL_FONT_SIZE,
   BUBBLE_MAX_RADIUS,
   buildBubbleLabelLayout,
@@ -13,6 +14,7 @@ import {
   spreadOverlappingBubbles,
 } from "@/lib/bubbleStyle";
 import { getDisplayPosition } from "@/lib/numbering";
+import { DIAGRAM_BUBBLE_GAP } from "@/lib/publishedDiagram";
 import { jumpNoteCentre, placeJumpNotes } from "@/lib/strandJumps";
 import { buildPartnerStrands, medianPairWidth, pairSymbols } from "@/lib/tertiaryPairs";
 import { usesPublishedDiagram } from "@/lib/templates";
@@ -219,6 +221,8 @@ function getClearLabelPosition(
 /** Line and symbol colour of the non-Watson-Crick pair marks, in both styles. */
 const TERTIARY_PAIR_STROKE = "#64748b";
 /** Notes at a strand jump ("to 114", "from 113"): colour, and the width of one character at their size. */
+/** A scroll or pinch counts as finished when no wheel event has come for this long. */
+const VIEW_SETTLE_MS = 140;
 const JUMP_NOTE_COLOR = "#64748b";
 const JUMP_NOTE_CHARACTER = 5.6;
 
@@ -333,7 +337,6 @@ export function RNACanvas({
   const theme = THEME_STYLES[project.settings.theme];
   // Shape of the canvas area on screen, so the view can use all of it.
   const [screenAspect, setScreenAspect] = useState<number | undefined>(undefined);
-  const [isPanning, setIsPanning] = useState(false);
   const panRef = useRef<{
     clientX: number;
     clientY: number;
@@ -343,13 +346,154 @@ export function RNACanvas({
   } | null>(null);
   const view = getViewBox(project, { zoom, center: viewportCenter }, screenAspect);
   const viewCenter = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
-  // Read by the wheel listener, which is attached once.
+  const viewBoxText = `${view.x} ${view.y} ${view.width} ${view.height}`;
+  // The view as it is on screen. Read by the pointer and wheel handlers.
   const viewStateRef = useRef({ zoom, viewCenter, viewWidth: view.width, viewHeight: view.height });
   const viewCallbacksRef = useRef({ onZoomChange, onViewportCenterChange });
+  const viewSourceRef = useRef({ project, screenAspect, viewBoxText });
+  // While the view is being moved (drag, scroll, pinch) it is written straight
+  // to the <svg> and handed to the editor once the movement stops. Drawing the
+  // whole figure again for every pointer event cannot keep up with the pointer
+  // on a large figure, and the figure then lags behind the hand.
+  const liveViewRef = useRef<{ zoom: number; center: { x: number; y: number } } | null>(null);
+  const liveFrameRef = useRef<number | null>(null);
+  const liveCommitRef = useRef<number | null>(null);
+  const shownViewRef = useRef({ zoom, x: viewportCenter.x, y: viewportCenter.y });
+  const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
+  // Base and label drags reach the editor once per frame, with the latest position.
+  const pendingDragRef = useRef<(() => void) | null>(null);
+  const dragFrameRef = useRef<number | null>(null);
   useEffect(() => {
-    viewStateRef.current = { zoom, viewCenter, viewWidth: view.width, viewHeight: view.height };
     viewCallbacksRef.current = { onZoomChange, onViewportCenterChange };
+    viewSourceRef.current = { project, screenAspect, viewBoxText };
+    const shown = shownViewRef.current;
+    const changedOutside = shown.zoom !== zoom || shown.x !== viewportCenter.x || shown.y !== viewportCenter.y;
+    shownViewRef.current = { zoom, x: viewportCenter.x, y: viewportCenter.y };
+    if (liveViewRef.current && !changedOutside) {
+      // Drawn again for another reason in the middle of a movement: the view on screen stays.
+      return;
+    }
+    // The editor set the view (Fit, a zoom button, another preset): that view wins.
+    if (liveViewRef.current) {
+      liveViewRef.current = null;
+      if (liveCommitRef.current !== null) {
+        window.clearTimeout(liveCommitRef.current);
+        liveCommitRef.current = null;
+      }
+    }
+    viewStateRef.current = { zoom, viewCenter, viewWidth: view.width, viewHeight: view.height };
   });
+
+  /** Write the moving view to the <svg> itself, at most once per frame. */
+  function writeLiveView() {
+    liveFrameRef.current = null;
+    const live = liveViewRef.current;
+    const svg = svgRef.current;
+    if (!live || !svg) {
+      return;
+    }
+    const source = viewSourceRef.current;
+    const box = getViewBox(source.project, live, source.screenAspect);
+    svg.setAttribute("viewBox", `${box.x} ${box.y} ${box.width} ${box.height}`);
+    const label = zoomLabelRef.current?.firstChild;
+    if (label) {
+      label.nodeValue = `${Math.round(live.zoom * 100)}%`;
+    }
+  }
+
+  function showLiveView(next: { zoom: number; center: { x: number; y: number } }) {
+    const source = viewSourceRef.current;
+    const box = getViewBox(source.project, next, source.screenAspect);
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const nextZoom = clampZoom(next.zoom);
+    liveViewRef.current = { zoom: nextZoom, center };
+    viewStateRef.current = { zoom: nextZoom, viewCenter: center, viewWidth: box.width, viewHeight: box.height };
+    if (liveFrameRef.current === null) {
+      liveFrameRef.current = window.requestAnimationFrame(writeLiveView);
+    }
+  }
+
+  /** Hand the view on screen to the editor. */
+  function commitLiveView() {
+    if (liveCommitRef.current !== null) {
+      window.clearTimeout(liveCommitRef.current);
+      liveCommitRef.current = null;
+    }
+    const live = liveViewRef.current;
+    if (!live) {
+      return;
+    }
+    if (liveFrameRef.current !== null) {
+      window.cancelAnimationFrame(liveFrameRef.current);
+    }
+    writeLiveView();
+    liveViewRef.current = null;
+    shownViewRef.current = { zoom: live.zoom, x: live.center.x, y: live.center.y };
+    viewCallbacksRef.current.onZoomChange(live.zoom);
+    viewCallbacksRef.current.onViewportCenterChange(live.center);
+  }
+
+  /** Drop a movement that has not reached the editor, before the editor sets a view of its own. */
+  function discardLiveView() {
+    if (liveCommitRef.current !== null) {
+      window.clearTimeout(liveCommitRef.current);
+      liveCommitRef.current = null;
+    }
+    if (liveFrameRef.current !== null) {
+      window.cancelAnimationFrame(liveFrameRef.current);
+      liveFrameRef.current = null;
+    }
+    if (!liveViewRef.current) {
+      return;
+    }
+    liveViewRef.current = null;
+    const source = viewSourceRef.current;
+    svgRef.current?.setAttribute("viewBox", source.viewBoxText);
+    const shown = shownViewRef.current;
+    const box = getViewBox(source.project, { zoom: shown.zoom, center: { x: shown.x, y: shown.y } }, source.screenAspect);
+    viewStateRef.current = {
+      zoom: shown.zoom,
+      viewCenter: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      viewWidth: box.width,
+      viewHeight: box.height,
+    };
+  }
+
+  function scheduleDrag(apply: () => void) {
+    pendingDragRef.current = apply;
+    if (dragFrameRef.current === null) {
+      dragFrameRef.current = window.requestAnimationFrame(flushDrag);
+    }
+  }
+
+  function flushDrag() {
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      dragFrameRef.current = null;
+    }
+    const apply = pendingDragRef.current;
+    pendingDragRef.current = null;
+    apply?.();
+  }
+
+  // The wheel listener is attached once and reaches the functions above through this.
+  const liveViewApiRef = useRef({ showLiveView, commitLiveView });
+  useEffect(() => {
+    liveViewApiRef.current = { showLiveView, commitLiveView };
+  });
+  useEffect(
+    () => () => {
+      [liveFrameRef.current, dragFrameRef.current].forEach((frame) => {
+        if (frame !== null) {
+          window.cancelAnimationFrame(frame);
+        }
+      });
+      if (liveCommitRef.current !== null) {
+        window.clearTimeout(liveCommitRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -372,12 +516,17 @@ export function RNACanvas({
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
       const state = viewStateRef.current;
-      const callbacks = viewCallbacksRef.current;
+      const api = liveViewApiRef.current;
       const rect = svg.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) {
         return;
       }
       const unitsPerPixel = state.viewWidth / rect.width;
+      // The editor hears of the new view once the scroll or pinch has paused.
+      if (liveCommitRef.current !== null) {
+        window.clearTimeout(liveCommitRef.current);
+      }
+      liveCommitRef.current = window.setTimeout(() => liveViewApiRef.current.commitLiveView(), VIEW_SETTLE_MS);
 
       if (event.ctrlKey || event.metaKey) {
         const nextZoom = clampZoom(state.zoom * Math.exp(-event.deltaY * 0.01));
@@ -389,17 +538,22 @@ export function RNACanvas({
           y: state.viewCenter.y + (event.clientY - rect.top - rect.height / 2) * unitsPerPixel,
         };
         const ratio = state.zoom / nextZoom;
-        callbacks.onZoomChange(nextZoom);
-        callbacks.onViewportCenterChange({
-          x: pointer.x - (pointer.x - state.viewCenter.x) * ratio,
-          y: pointer.y - (pointer.y - state.viewCenter.y) * ratio,
+        api.showLiveView({
+          zoom: nextZoom,
+          center: {
+            x: pointer.x - (pointer.x - state.viewCenter.x) * ratio,
+            y: pointer.y - (pointer.y - state.viewCenter.y) * ratio,
+          },
         });
         return;
       }
 
-      callbacks.onViewportCenterChange({
-        x: state.viewCenter.x + event.deltaX * unitsPerPixel,
-        y: state.viewCenter.y + event.deltaY * unitsPerPixel,
+      api.showLiveView({
+        zoom: state.zoom,
+        center: {
+          x: state.viewCenter.x + event.deltaX * unitsPerPixel,
+          y: state.viewCenter.y + event.deltaY * unitsPerPixel,
+        },
       });
     };
     svg.addEventListener("wheel", handleWheel, { passive: false });
@@ -414,13 +568,15 @@ export function RNACanvas({
   // thousand bases, so they are not worked out again when the view is moved.
   // Pairs of the drawn secondary structure; tertiary pairs are drawn but place nothing.
   const placedStems = useMemo(() => helixStems(project.stems), [project.stems]);
+  // A published diagram is drawn for letters, so its circles get more air between them.
+  const bubbleGap = usesPublishedDiagram(project.templateId) ? DIAGRAM_BUBBLE_GAP : BUBBLE_GAP;
   const bubbleRadius = useMemo(
-    () => (isBubble ? getBubbleRadius(project.nucleotides, placedStems) : BUBBLE_MAX_RADIUS),
-    [isBubble, project.nucleotides, placedStems],
+    () => (isBubble ? getBubbleRadius(project.nucleotides, placedStems, bubbleGap) : BUBBLE_MAX_RADIUS),
+    [isBubble, project.nucleotides, placedStems, bubbleGap],
   );
   const bubblePositions = useMemo(
-    () => (isBubble ? spreadOverlappingBubbles(project.nucleotides, placedStems, bubbleRadius) : null),
-    [isBubble, project.nucleotides, placedStems, bubbleRadius],
+    () => (isBubble ? spreadOverlappingBubbles(project.nucleotides, placedStems, bubbleRadius, bubbleGap) : null),
+    [isBubble, project.nucleotides, placedStems, bubbleRadius, bubbleGap],
   );
   // Bubble style may nudge unpaired bases apart for display; stored coordinates stay untouched.
   const canvasNucleotides = bubblePositions
@@ -736,26 +892,27 @@ export function RNACanvas({
     panRef.current = {
       clientX: event.clientX,
       clientY: event.clientY,
-      centerX: viewCenter.x,
-      centerY: viewCenter.y,
+      centerX: viewStateRef.current.viewCenter.x,
+      centerY: viewStateRef.current.viewCenter.y,
       moved: false,
     };
-    setIsPanning(true);
+    // Set on the element: a state change here would draw the whole figure again.
+    event.currentTarget.style.cursor = "grabbing";
   }
 
   function handleMouseMove(event: React.MouseEvent<SVGSVGElement>) {
     const pan = panRef.current;
     if (pan) {
       const rect = event.currentTarget.getBoundingClientRect();
-      const unitsPerPixel = rect.width > 0 ? view.width / rect.width : 1;
+      const unitsPerPixel = rect.width > 0 ? viewStateRef.current.viewWidth / rect.width : 1;
       const dx = event.clientX - pan.clientX;
       const dy = event.clientY - pan.clientY;
       if (Math.hypot(dx, dy) > 3) {
         pan.moved = true;
       }
-      onViewportCenterChange({
-        x: pan.centerX - dx * unitsPerPixel,
-        y: pan.centerY - dy * unitsPerPixel,
+      showLiveView({
+        zoom: viewStateRef.current.zoom,
+        center: { x: pan.centerX - dx * unitsPerPixel, y: pan.centerY - dy * unitsPerPixel },
       });
       return;
     }
@@ -769,20 +926,26 @@ export function RNACanvas({
     if (dragState.kind === "label") {
       const dx = dragState.originDx + (point.x - dragState.startX);
       const dy = dragState.originDy + (point.y - dragState.startY);
-      onLabelOffsetChange(dragState.label, Math.round(dx), Math.round(dy));
+      const label = dragState.label;
+      scheduleDrag(() => onLabelOffsetChange(label, Math.round(dx), Math.round(dy)));
       return;
     }
 
-    onNucleotidePositionChange(
-      dragState.pos,
-      Math.round(point.x + dragState.offsetX),
-      Math.round(point.y + dragState.offsetY),
-    );
+    const pos = dragState.pos;
+    const x = Math.round(point.x + dragState.offsetX);
+    const y = Math.round(point.y + dragState.offsetY);
+    scheduleDrag(() => onNucleotidePositionChange(pos, x, y));
   }
 
   function handleMouseUp() {
+    flushDrag();
+    if (panRef.current) {
+      commitLiveView();
+    }
     setDragState(null);
-    setIsPanning(false);
+    if (svgRef.current) {
+      svgRef.current.style.cursor = "grab";
+    }
     // The pan record is cleared after the click that follows, so that click
     // can tell a pan from a plain click on empty canvas.
     window.setTimeout(() => {
@@ -874,20 +1037,33 @@ export function RNACanvas({
             type="button"
             className="button icon"
             aria-label="Zoom out"
-            onClick={() => onZoomChange(zoomOut(zoom))}
+            onClick={() => {
+              commitLiveView();
+              onZoomChange(zoomOut(viewStateRef.current.zoom));
+            }}
           >
             −
           </button>
-          <span className="zoom-value">{Math.round(zoom * 100)}%</span>
+          <span className="zoom-value" ref={zoomLabelRef}>{`${Math.round(zoom * 100)}%`}</span>
           <button
             type="button"
             className="button icon"
             aria-label="Zoom in"
-            onClick={() => onZoomChange(zoomIn(zoom))}
+            onClick={() => {
+              commitLiveView();
+              onZoomChange(zoomIn(viewStateRef.current.zoom));
+            }}
           >
             +
           </button>
-          <button type="button" className="button" onClick={onFit}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              discardLiveView();
+              onFit();
+            }}
+          >
             Fit
           </button>
         </div>
@@ -895,10 +1071,10 @@ export function RNACanvas({
       <div className="canvas-shell">
         <svg
           ref={svgRef}
-          viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+          viewBox={viewBoxText}
           width="100%"
           height="100%"
-          style={{ cursor: isPanning ? "grabbing" : "grab" }}
+          style={{ cursor: "grab" }}
           onClick={handleCanvasClick}
           onMouseDown={handleCanvasMouseDown}
           onMouseMove={handleMouseMove}
