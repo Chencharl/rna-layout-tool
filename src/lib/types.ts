@@ -62,6 +62,20 @@ export type RnaNucleotide = {
   x: number;
   y: number;
   sequenceIndex?: number;
+  /**
+   * Set in a figure of more than one RNA chain (28S rRNA with 5.8S rRNA): the
+   * name of the chain this base belongs to and its position in that chain.
+   * `pos` then counts through all chains, one after the other.
+   */
+  chain?: string;
+  chainPosition?: number;
+  /**
+   * The next base of the chain is drawn far from this one, because the
+   * published drawing sets a part of the molecule apart. The backbone is not
+   * drawn between the two; each end names the base the strand continues with
+   * (see strandJumps.ts).
+   */
+  strandJump?: boolean;
   slotOrder?: number;
   originalToken?: string;
   positionLabel?: string;

@@ -20,7 +20,7 @@ Pairing comes from a template or the dot-bracket structure you supply. The edito
 
 ## Reference layouts
 
-The editor includes a tRNA cloverleaf, the 22 human mitochondrial tRNAs, human 5S, 5.8S and 18S rRNA, U1, U2, U4, U5 and U6 snRNA, and U8 snoRNA. Linear strands, hairpins and a free canvas are also available.
+The editor includes a tRNA cloverleaf, the 22 human mitochondrial tRNAs, human 5S, 5.8S, 18S and 28S rRNA, U1, U2, U4, U5 and U6 snRNA, and U8 snoRNA. Linear strands, hairpins and a free canvas are also available.
 
 The [layout guide](docs/layout-guide.md) pairs reference diagrams with editor output and documents coordinates, modification codes and template limitations. The [source diagrams](docs/reference/) retain their original attribution.
 

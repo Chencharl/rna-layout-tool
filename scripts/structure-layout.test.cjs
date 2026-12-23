@@ -30,7 +30,9 @@ execFileSync(
     "src/lib/rrna5_8s.ts",
     "src/lib/projectTitle.ts",
     "src/lib/rrna18sDiagram.ts",
+    "src/lib/rrna28sDiagram.ts",
     "src/lib/snrna.ts",
+    "src/lib/strandJumps.ts",
     "src/lib/tertiaryPairs.ts",
     "src/lib/snrnaDiagrams.ts",
     "src/lib/viewport.ts",
@@ -2055,7 +2057,7 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   assert.equal(template.name, "rRNA 18S Secondary Structure");
   assert.ok(usesPublishedDiagram(diagram.id), "18S: uses a published diagram");
   assert.equal(getStructureLabel(template), "18S rRNA");
-  assert.deepEqual(PUBLISHED_DIAGRAMS.map((entry) => entry.id), [...SNRNA_DIAGRAMS.map((entry) => entry.id), diagram.id]);
+  assert.deepEqual(PUBLISHED_DIAGRAMS.map((entry) => entry.id), [...SNRNA_DIAGRAMS.map((entry) => entry.id), diagram.id, "rrna_28s_secondary_structure"]);
   assert.equal(diagram.sequence.length, 1869, "18S: NR_003286.4 has 1,869 nt");
   assert.equal(diagram.structure.length, 1869);
   assert.equal(diagram.coordinates.length, 1869);
@@ -2373,6 +2375,223 @@ function assertIsPublishedDrawing(name, nodes, published, spacing, firstPublishe
   const short = buildSnrnaLayout(diagram, sequence.slice(0, 500));
   assert.equal(short.nucleotides.length, 1869);
   assert.equal(short.warnings.length, 1, "18S: length mismatch is reported");
+}
+
+// --- 28S rRNA with 5.8S rRNA: the R2DT / RiboVision template of the human large subunit ---
+{
+  const { RRNA_28S_DIAGRAM, RRNA_28S_REFERENCE_SEQUENCE, RRNA_28S_PARTNER_5_8S_SEQUENCE } = require(path.join(outDir, "rrna28sDiagram.js"));
+  const { buildSnrnaLayout, getDiagramChains, PUBLISHED_DIAGRAMS } = require(path.join(outDir, "snrna.js"));
+  const { usesPublishedDiagram, findReferencePreset } = require(path.join(outDir, "templates.js"));
+  const { getStructureLabel } = require(path.join(outDir, "projectTitle.js"));
+  const { STRAND_JUMP_STEPS, findStrandJumps, placeJumpNotes, jumpNoteCentre } = require(path.join(outDir, "strandJumps.js"));
+
+  const diagram = RRNA_28S_DIAGRAM;
+  const template = getTemplateById("rrna_28s_secondary_structure", BUILTIN_TEMPLATES);
+  assert.ok(template, "28S: preset is offered");
+  assert.equal(template.moleculeType, "rRNA");
+  assert.equal(template.name, "rRNA 28S Secondary Structure (with 5.8S)");
+  assert.ok(usesPublishedDiagram(diagram.id), "28S: uses a published diagram");
+  assert.equal(getStructureLabel(template), "28S and 5.8S rRNA");
+  assert.equal(RRNA_28S_PARTNER_5_8S_SEQUENCE.length, 157, "28S: NR_003285.3 (5.8S) has 157 nt");
+  assert.equal(RRNA_28S_REFERENCE_SEQUENCE.length, 5070, "28S: NR_003287.4 has 5,070 nt");
+  assert.equal(diagram.sequence, RRNA_28S_PARTNER_5_8S_SEQUENCE + RRNA_28S_REFERENCE_SEQUENCE, "28S: 5.8S first, then 28S");
+  assert.equal(diagram.sequence.length, 5227);
+  assert.equal(diagram.structure.length, 5227);
+  assert.equal(diagram.coordinates.length, 5227);
+  assert.match(diagram.sequence, /^[ACGU]+$/);
+  assert.deepEqual(
+    diagram.chains.map((chain) => [chain.name, chain.accession, chain.length]),
+    [["5.8S", "NR_003285.3", 157], ["28S", "NR_003287.4", 5070]],
+  );
+  diagram.chains.forEach((chain) => assert.match(chain.rnacentral, /^URS[0-9A-F]{10}$/));
+  assert.ok(diagram.source, "28S: names the publication of the template");
+  assert.equal(diagram.structurePairs, undefined, "28S: the template pairs only");
+  assert.equal(findReferencePreset(diagram.sequence.split("")), diagram.id, "28S: the two reference sequences together are recognised");
+  // The 157-nt 5.8S here is the 153-nt sequence of the 5.8S preset with one more base in front and three behind.
+  const { RRNA_5_8S_REFERENCE_SEQUENCE } = require(path.join(outDir, "rrna5_8s.js"));
+  assert.equal(RRNA_28S_PARTNER_5_8S_SEQUENCE, `C${RRNA_5_8S_REFERENCE_SEQUENCE}CUU`);
+
+  // The two template files kept in docs/reference: pairs (bpseq) and positions (traveler).
+  const bpseq = fs
+    .readFileSync(path.join(root, "docs/reference/r2dt-HS_LSU_3D-human-28S-5_8S.bpseq"), "utf8")
+    .split("\n")
+    .filter((line) => /^\d/.test(line))
+    .map((line) => line.trim().split(/\s+/));
+  const points = [
+    ...fs
+      .readFileSync(path.join(root, "docs/reference/r2dt-HS_LSU_3D-human-28S-5_8S.tr"), "utf8")
+      .matchAll(/<point x="([-\d.]+)" y="([-\d.]+)" b="(\w)"\/>/g),
+  ];
+  assert.equal(bpseq.length, 5227, "28S: template lists 5,227 positions");
+  assert.equal(points.length, 5227, "28S: template draws 5,227 positions");
+  assert.equal(bpseq.map((row) => row[1]).join(""), diagram.sequence, "28S: the template sequence is the two reference sequences, with no difference");
+  assert.equal(points.map((point) => point[3]).join(""), diagram.sequence, "28S: both template files hold one sequence");
+  diagram.coordinates.forEach(([x, y], index) => {
+    assert.ok(Math.abs(x - Number(points[index][1])) <= 0.0051, `28S: x of position ${index + 1} is the template's`);
+    assert.ok(Math.abs(y - Number(points[index][2])) <= 0.0051, `28S: y of position ${index + 1} is the template's`);
+  });
+  const templatePairs = bpseq.filter((row) => Number(row[2]) > Number(row[0])).map((row) => `${row[0]}-${row[2]}`);
+  bpseq.forEach((row) => {
+    if (row[2] !== "0") {
+      assert.equal(bpseq[Number(row[2]) - 1][2], row[0], `28S: template pair of ${row[0]} is mutual`);
+    }
+  });
+
+  const sequence = diagram.sequence.split("");
+  const text = buildSnrnaLayout(diagram, sequence);
+  const bubble = buildSnrnaLayout(diagram, sequence, DIAGRAM_BUBBLE_SPACING);
+  assert.equal(text.warnings.length, 0);
+  assert.deepEqual(text.stems.map((stem) => `${stem.from}-${stem.to}`).sort(), [...templatePairs].sort(), "28S: pairs drawn are the template's");
+  assert.equal(text.stems.length, 1553, "28S: 1,553 pairs");
+  assert.equal(text.stems.filter((stem) => stem.pairStatus === "wobble").length, 139, "28S: 139 G-U pairs");
+  assert.equal(text.stems.filter((stem) => stem.pairStatus === "custom").length, 0, "28S: every pair is Watson-Crick or G-U");
+  assert.equal(text.stems.filter((stem) => stem.from <= 157 && stem.to > 157).length, 38, "28S: 38 pairs join 5.8S and 28S");
+  assert.ok(text.stems.every((stem) => !stem.tertiary && !stem.remote));
+
+  // Two chains: each base knows its chain and its number there, and each chain is numbered from 1.
+  const chains = getDiagramChains(diagram);
+  assert.equal(chains.length, 5227);
+  [text, bubble].forEach((layout) => {
+    layout.nucleotides.forEach((node, index) => {
+      const expected = index < 157 ? ["5.8S", index + 1, 157] : ["28S", index - 156, 5070];
+      assert.equal(node.pos, index + 1);
+      assert.equal(node.chain, expected[0], `28S: chain of position ${index + 1}`);
+      assert.equal(node.chainPosition, expected[1], `28S: number of position ${index + 1} in its chain`);
+      assert.equal(node.sequenceIndex, index + 1);
+      assert.equal(node.status, "present");
+      const tick = expected[1] === 1 || expected[1] % 10 === 0 || expected[1] === expected[2];
+      assert.equal(node.positionLabel, tick ? String(expected[1]) : undefined, `28S: number shown at position ${index + 1}`);
+    });
+  });
+  assert.equal(text.nucleotides[156].positionLabel, "157", "28S: the last base of 5.8S is numbered");
+  assert.equal(text.nucleotides[157].positionLabel, "1", "28S: 28S starts at 1");
+  assert.equal(text.nucleotides[5226].positionLabel, "5070");
+  // No other preset has chains.
+  PUBLISHED_DIAGRAMS.filter((entry) => entry.id !== diagram.id).forEach((entry) => {
+    assert.equal(getDiagramChains(entry), undefined, `${entry.label}: one chain`);
+    const layout = buildSnrnaLayout(entry, entry.sequence.split(""));
+    assert.ok(layout.nucleotides.every((node) => node.chain === undefined && node.chainPosition === undefined && node.strandJump === undefined), `${entry.label}: no chain and no strand jump`);
+  });
+
+  // Strand jumps: six places where the published drawing sets a part apart. No backbone line is drawn there.
+  const jumps = text.nucleotides.filter((node) => node.strandJump);
+  assert.deepEqual(jumps.map((node) => [node.chain, node.chainPosition]), [["28S", 113], ["28S", 159], ["28S", 1339], ["28S", 1516], ["28S", 4734], ["28S", 4964]]);
+  assert.deepEqual(bubble.nucleotides.filter((node) => node.strandJump).map((node) => node.pos), jumps.map((node) => node.pos));
+  assert.ok(!text.nucleotides[156].strandJump, "28S: the end of 5.8S is an end, not a jump");
+  [text, bubble].forEach((layout, which) => {
+    const spacing = which === 0 ? 24 : DIAGRAM_BUBBLE_SPACING;
+    for (let index = 0; index + 1 < layout.nucleotides.length; index += 1) {
+      const [a, b] = [layout.nucleotides[index], layout.nucleotides[index + 1]];
+      if (a.chain !== b.chain) continue;
+      const steps = Math.hypot(a.x - b.x, a.y - b.y) / spacing;
+      assert.equal(steps > STRAND_JUMP_STEPS, Boolean(a.strandJump), `28S: step ${a.pos}-${b.pos} is ${steps.toFixed(1)} steps`);
+      if (!a.strandJump) assert.ok(steps < 8, `28S: backbone step ${a.pos}-${b.pos} is ${steps.toFixed(1)} steps long`);
+    }
+  });
+  assert.deepEqual(findStrandJumps([[0, 0], [1, 0], [30, 0], [31, 0]], 1), [1]);
+  assert.deepEqual(findStrandJumps([[0, 0], [1, 0], [30, 0], [31, 0]], 1, (index) => index !== 1), [], "two chains are not joined by a jump");
+  assert.deepEqual(findStrandJumps([[0, 0], [12, 0]], 1), [], "twelve steps is not yet a jump");
+
+  // Bubble style: a readable circle per base, none overlapping, and no base far from its place.
+  const radius = getBubbleRadius(bubble.nucleotides, bubble.stems);
+  assert.ok(radius >= 12, `28S: bubble radius ${radius.toFixed(1)} is readable`);
+  const started = Date.now();
+  const spread = spreadOverlappingBubbles(bubble.nucleotides, bubble.stems, radius);
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed < 6000, `28S: bubbles are placed in ${elapsed} ms`);
+  const drawn = bubble.nucleotides.map((node) => ({ ...node, ...spread.get(node.pos) }));
+  const byColumn = [...drawn].sort((left, right) => left.x - right.x);
+  for (let left = 0; left < byColumn.length; left += 1) {
+    for (let right = left + 1; right < byColumn.length && byColumn[right].x - byColumn[left].x < radius * 2; right += 1) {
+      const distance = Math.hypot(byColumn[left].x - byColumn[right].x, byColumn[left].y - byColumn[right].y);
+      assert.ok(distance >= radius * 2, `28S: bubbles ${byColumn[left].pos} and ${byColumn[right].pos} overlap on the canvas`);
+    }
+  }
+  bubble.nucleotides.forEach((node, index) => {
+    const moved = Math.hypot(node.x - drawn[index].x, node.y - drawn[index].y);
+    assert.ok(moved <= DIAGRAM_BUBBLE_SPACING, `28S: base ${node.pos} is drawn ${moved.toFixed(1)} px from its published place`);
+  });
+  [text, bubble].forEach((layout) => {
+    const xs = layout.nucleotides.map((node) => node.x);
+    const ys = layout.nucleotides.map((node) => node.y);
+    assert.ok(Math.abs(Math.min(...xs.slice(0, 5227)) - (layout.recommendedCanvasWidth - xs.reduce((a, b) => Math.max(a, b)))) <= 1, "28S: figure is centred across");
+    assert.ok(Math.abs(ys.reduce((a, b) => Math.min(a, b)) - (layout.recommendedCanvasHeight - ys.reduce((a, b) => Math.max(a, b)))) <= 1, "28S: figure is centred down");
+  });
+
+  // The notes at the jumps: "to N" at the base before, "from N" at the base after, clear of every base and of each other.
+  [
+    ["Bubble", drawn, radius],
+    ["Letter", text.nucleotides, 9],
+  ].forEach(([style, nodes, baseRadius]) => {
+    const ends = nodes.flatMap((node, index) =>
+      node.strandJump
+        ? [{
+            from: { pos: node.pos, label: String(node.chainPosition), point: node, neighbour: nodes[index - 1] },
+            to: { pos: nodes[index + 1].pos, label: String(nodes[index + 1].chainPosition), point: nodes[index + 1], neighbour: nodes[index + 2] },
+          }]
+        : [],
+    );
+    const notes = placeJumpNotes(ends, nodes, { baseRadius, characterWidth: 5.6 });
+    assert.deepEqual(
+      notes.map((note) => `${note.pos}: ${note.text}`),
+      ["270: to 114", "271: from 113", "316: to 160", "317: from 159", "1496: to 1340", "1497: from 1339", "1673: to 1517", "1674: from 1516", "4891: to 4735", "4892: from 4734", "5121: to 4965", "5122: from 4964"],
+      `28S ${style}: both ends of every jump name the base the strand continues with`,
+    );
+    const centres = notes.map((note) => ({ ...jumpNoteCentre(note, 5.6), half: (note.text.length * 5.6) / 2, pos: note.pos }));
+    centres.forEach((centre, index) => {
+      const base = nodes[centre.pos - 1];
+      assert.ok(Math.hypot(centre.x - base.x, centre.y - base.y) <= baseRadius + 16 + centre.half + 1, `28S ${style}: the note of ${centre.pos} stands at its base`);
+      [-1, 0, 1].forEach((share) => {
+        const probe = { x: centre.x + centre.half * share, y: centre.y };
+        nodes.forEach((node) => {
+          if (Math.abs(node.x - probe.x) < 40 && Math.abs(node.y - probe.y) < 40) {
+            assert.ok(Math.hypot(node.x - probe.x, node.y - probe.y) >= baseRadius + 7, `28S ${style}: the note of ${centre.pos} is on base ${node.pos}`);
+          }
+        });
+      });
+      centres.slice(index + 1).forEach((other) => {
+        assert.ok(Math.abs(other.y - centre.y) >= 13 || Math.abs(other.x - centre.x) >= other.half + centre.half, `28S ${style}: the notes of ${centre.pos} and ${other.pos} overlap`);
+      });
+    });
+    notes.forEach((note) => {
+      const base = nodes[note.pos - 1];
+      assert.ok(Math.abs(Math.hypot(note.tick.x1 - base.x, note.tick.y1 - base.y) - (baseRadius + 2)) < 1e-6, "the tick starts at the edge of the base");
+    });
+  });
+
+  // One chain entered alone is drawn as that chain; the other shows its reference sequence.
+  const only28 = RRNA_28S_REFERENCE_SEQUENCE.split("");
+  only28[9] = "m";
+  const alone = buildSnrnaLayout(diagram, only28);
+  assert.equal(alone.warnings.length, 1);
+  assert.match(alone.warnings[0], /drawn as 28S\. 5\.8S shows its reference sequence \(NR_003285\.3\)\./);
+  assert.deepEqual(alone.stems.map((stem) => [stem.from, stem.to]), text.stems.map((stem) => [stem.from, stem.to]));
+  alone.nucleotides.forEach((node, index) => {
+    assert.equal(node.x, text.nucleotides[index].x);
+    assert.equal(node.y, text.nucleotides[index].y);
+    assert.equal(node.sequenceIndex, index < 157 ? undefined : index - 156, `28S alone: sequence place of position ${index + 1}`);
+    assert.equal(node.status, index < 157 ? "inferred" : "present");
+    assert.equal(node.originalToken, index < 157 ? diagram.sequence[index] : only28[index - 157]);
+  });
+  assert.equal(alone.nucleotides[166].originalToken, "m", "28S alone: position 10 of the entered sequence is position 10 of 28S");
+  const only58 = buildSnrnaLayout(diagram, RRNA_28S_PARTNER_5_8S_SEQUENCE.split(""));
+  assert.match(only58.warnings[0], /drawn as 5\.8S\. 28S shows its reference sequence \(NR_003287\.4\)\./);
+  assert.equal(only58.nucleotides[0].sequenceIndex, 1);
+  assert.equal(only58.nucleotides[157].sequenceIndex, undefined);
+  // Editing a base of the chain that is shown from its reference leaves the entered sequence alone.
+  const { projectReducer } = require(path.join(outDir, "projectReducer.js"));
+  const { createDefaultProject } = require(path.join(outDir, "defaultProject.js"));
+  const project = { ...createDefaultProject(), templateId: diagram.id, sequence: only28, nucleotides: alone.nucleotides, stems: alone.stems };
+  const editedReference = projectReducer(project, { type: "update_nucleotide", pos: 10, key: "base", value: "A" });
+  assert.deepEqual(editedReference.sequence, only28, "28S alone: a 5.8S base is not part of the sequence");
+  assert.equal(editedReference.nucleotides[9].base, "A");
+  const editedEntered = projectReducer(project, { type: "update_nucleotide", pos: 158, key: "base", value: "A" });
+  assert.equal(editedEntered.sequence[0], "A", "28S alone: the first base of 28S is the first of the sequence");
+  assert.deepEqual(editedEntered.sequence.slice(1), only28.slice(1));
+  const neither = buildSnrnaLayout(diagram, "ACGU".split(""));
+  assert.match(neither.warnings[0], /5\.8S \(157 nt\) followed by 28S \(5,070 nt\)/);
+  assert.ok(neither.nucleotides.every((node) => node.status === "inferred" && node.sequenceIndex === undefined));
+  assert.equal(neither.nucleotides.map((node) => node.base).join(""), diagram.sequence);
 }
 
 // --- Bubbles are spread the same way with and without the neighbour grid ------
